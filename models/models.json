@@ -1,0 +1,27 @@
+{
+ "isnet": {
+  "size": 44342436,
+  "parts": [
+   "isnet.0.bin",
+   "isnet.1.bin",
+   "isnet.2.bin"
+  ]
+ },
+ "samenc": {
+  "size": 108836115,
+  "parts": [
+   "samenc.0.bin",
+   "samenc.1.bin",
+   "samenc.2.bin",
+   "samenc.3.bin",
+   "samenc.4.bin",
+   "samenc.5.bin"
+  ]
+ },
+ "samdec": {
+  "size": 8755366,
+  "parts": [
+   "samdec.0.bin"
+  ]
+ }
+}
