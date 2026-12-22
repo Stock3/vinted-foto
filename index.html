@@ -155,6 +155,19 @@ input[type=password]{width:100%;min-height:44px;font-size:16px;border:1px solid 
 .it .ac button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:14px}
 .it .ac button.s{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
 .it .ac button:disabled{opacity:.45;cursor:default}
+.it .cu{position:absolute;left:8px;bottom:8px;background:var(--ink);color:var(--bg);border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600}
+.it .seg{border-radius:10px}
+.it .seg label{min-height:40px;font-size:14px;padding:0 6px}
+.it .seg.e3{grid-template-columns:repeat(3,1fr)}
+.it .seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
+.it details{border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+.it summary{min-height:40px;display:flex;align-items:center;font-size:14px;font-weight:600;cursor:pointer}
+.it details>div{display:grid;gap:8px;padding:0 0 10px}
+.it textarea{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);resize:vertical}
+.it .bria{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.it .bria button{min-height:40px;border-radius:10px;border:1px solid var(--acc);background:var(--bg);font-size:14px;font-weight:600;padding:6px 12px}
+.it .bria button:disabled{opacity:.45;cursor:default}
+.it .bria span{font-size:13px;color:var(--mut)}
 </style>
 <section id="work">
  <label id="drop"><input type="file" id="file" accept="image/*" multiple>
@@ -325,15 +338,15 @@ function regenAll(){B=null;for(const it of items)it.meta=genMeta();renderAll()}
 let tm;const schedule=()=>{clearTimeout(tm);tm=setTimeout(renderAll,250)};
 for(const k of ids){$('#'+k).addEventListener('input',e=>{const el=e.target;S[k]=el.type==='checkbox'?el.checked:(el.type==='range'||el.type==='number')?+el.value:el.value;save();syncUi();
  if(metaKeys.includes(k)){regenAll();return}
- if(k==='rmbg'&&S.rmbg){for(const it of items)if(!it.mask&&!it.busy)queue(it)}
- if(k==='rmbg'&&!S.rmbg&&cloud())Q.length=0; // not yet sent → not sent at all
+ if(k==='rmbg'&&S.rmbg){for(const it of items)if(!it.mask&&!it.busy&&mode(it)==='cut')queue(it)}
+ if(k==='rmbg'&&!S.rmbg&&cloud()){const keep=Q.splice(0).filter(q=>mode(q)==='cut');Q.push(...keep)} // not yet sent → not sent at all, unless the card itself says «Вирізати»
  schedule()})}
 for(const r of document.querySelectorAll('input[name=mm]'))r.addEventListener('change',e=>{S.mm=e.target.value;save();syncUi();renderAll()});
 for(const r of document.querySelectorAll('input[name=bm]'))r.addEventListener('change',e=>{
  S.bgMode=e.target.value;save();syncUi();
  // photos waiting in the queue get re-queued under the new mode; what is already cut is kept
  const wait=Q.splice(0);for(const it of wait){it.st='';it.wait=''}
- for(const it of items){it.wait='';if(S.rmbg&&it.src&&!it.mask&&!it.busy)queue(it)}
+ for(const it of items){it.wait='';if(mode(it)==='cut'&&it.src&&!it.mask&&!it.busy)queue(it)}
  if(cloud()&&falKey())refreshBal();
  renderAll();stat();
 });
@@ -416,7 +429,8 @@ async function samMask(it,pts,prevLow){
 function add(files){
  files=files.filter(f=>f.type.startsWith('image/')||/\.(heic|heif)$/i.test(f.name));
  for(const f of files){
-  const it={id:++uid,file:f,name:f.name,meta:genMeta(),mask:null,auto:null,src:null,blob:null,url:null,st:'У черзі',busy:false};
+  const it={id:++uid,file:f,name:f.name,meta:genMeta(),mask:null,auto:null,src:null,blob:null,url:null,st:'У черзі',busy:false,
+   res:{},eng:'',userMode:'',closeup:false,prompt:BRIA_PROMPT,briaErr:null};
   items.push(it);mkCard(it);load(it);
  }
  stat();
@@ -427,7 +441,24 @@ async function load(it){
   try{const u=URL.createObjectURL(it.file),im=new Image();im.src=u;await im.decode();bm=await createImageBitmap(im);URL.revokeObjectURL(u)}catch(e2){it.st='Не вдалося відкрити';it.err=1;upd(it);return}}
  const k=Math.min(1,2000/Math.max(bm.width,bm.height));
  if(k<1){const c=mkCanvas(Math.round(bm.width*k),Math.round(bm.height*k)),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bm,0,0,c.width,c.height);bm.close&&bm.close();it.src=c}else it.src=bm;
- if(S.rmbg)queue(it);else render(it);
+ if(mode(it)==='cut')queue(it);else render(it);
+}
+// Per card: «Вирізати» or «Лишити як є». The user's choice wins; otherwise a close-up keeps
+// the original, otherwise the global «Прибирати фон автоматично» decides.
+const mode=it=>it.userMode||(it.closeup?'keep':S.rmbg?'cut':'keep');
+// Each engine's result is kept on the item (it.res[k]); it.mask/it.auto/it.csrc point at the chosen one.
+const ENG_NAME={bire:'Birefnet',bria:'Bria',local:'Локально'};
+function setEng(it,k){const r=it.res[k];if(!r)return;it.eng=k;it.mask=r.mask;it.auto=r.auto;it.csrc=r.rgb}
+// Close-up: the mask covers ≥ CU_FRAC of an image edge on at least 2 edges → the photo is cropped tight on the item.
+const CU_FRAC=.25;
+function isCloseup(m){
+ const s=Math.min(1,256/Math.max(m.width,m.height)),w=Math.max(4,Math.round(m.width*s)),h=Math.max(4,Math.round(m.height*s));
+ const c=mkCanvas(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,a=(i,y)=>d[(y*w+i)*4+3]>128;
+ let t=0,b=0,l=0,r=0;
+ for(let i=0;i<w;i++){if(a(i,0))t++;if(a(i,h-1))b++}
+ for(let y=0;y<h;y++){if(a(0,y))l++;if(a(w-1,y))r++}
+ return [t/w,b/w,l/h,r/h].filter(f=>f>=CU_FRAC).length>=2;
 }
 // Queue. Cloud mode: up to 2 parallel fal requests. Local mode: 1 at a time.
 // A paid call is only made from here. Automatic paths (new photo, key saved, mode switch)
@@ -453,12 +484,13 @@ function idle(){
 async function cut(it){
  it.busy=true;it.cutErr=null;it.st=cloud()?'Вирізаю фон у fal.ai…':'Вирізаю фон…';upd(it);stat();
  try{
-  if(cloud()){
-   const r=await falCut(it);
-   it.auto=r.mask;it.mask=r.mask;it.csrc=r.rgb;
-  }else{
-   it.auto=await isnetMask(it.src);it.mask=it.auto;it.csrc=null;
-  }
+  let k,r;
+  if(cloud()){k='bire';r=await falCut(it)}
+  else{k='local';const m=await isnetMask(it.src);r={mask:m,rgb:null}}
+  const cu=isCloseup(r.mask);
+  it.res[k]={mask:r.mask,auto:r.mask,rgb:r.rgb,closeup:cu};
+  it.closeup=cu; // only an automatic cut decides the close-up default; the user's choice still wins
+  setEng(it,k);
  }catch(e){
   it.cutErr=String(e&&e.message||e);
   if(e&&e.stop)stopQueue(e.message);
@@ -473,32 +505,39 @@ function stopQueue(msg){
 
 // ---------- fal.ai ----------
 const FAL_MODEL='fal-ai/birefnet/v2',FAL_RUN='https://fal.run/'+FAL_MODEL,FAL_API='https://api.fal.ai/v1',FAL_BILLING_URL='https://fal.ai/dashboard/billing';
+const BRIA_MODEL='bria/rmbg-3',BRIA_RUN='https://fal.run/'+BRIA_MODEL,BRIA_PRICE=.018;
+const BRIA_PROMPT='Keep only the garment. Remove the hanger, mirror, frame and furniture.';
 const KEY_LS='vfoto-fal-key',USE_LS='vfoto-fal-use';
 const falKey=()=>{try{return localStorage.getItem(KEY_LS)||''}catch(e){return ''}};
-let use={n:0};try{use=Object.assign(use,JSON.parse(localStorage.getItem(USE_LS)||'{}'))}catch(e){}
+let use={n:0,b:0};try{use=Object.assign(use,JSON.parse(localStorage.getItem(USE_LS)||'{}'))}catch(e){}
 const saveUse=()=>{try{localStorage.setItem(USE_LS,JSON.stringify(use))}catch(e){}};
-let price=null; // {unit_price,unit,currency} for FAL_MODEL, read with the user's key
+let price={}; // endpoint_id -> {unit_price,unit,currency}|null, read with the user's key
 const falErr=(msg,stop)=>Object.assign(new Error(msg),{stop:!!stop});
 const toB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
-async function falCut(it){
+// Birefnet: the automatic cut. it.tried guards it against automatic re-sends.
+const falCut=it=>falRun(it,FAL_MODEL,FAL_RUN,{},true);
+// Bria: only from the card's button.
+const briaCut=(it,prompt)=>falRun(it,BRIA_MODEL,BRIA_RUN,prompt?{prompt}:{},false);
+async function falRun(it,model,run,extra,main){
  const key=falKey();if(!key)throw falErr('Немає ключа fal.ai',true);
  // JPEG, max side 2000 px, quality 92. Canvas output carries no EXIF.
  const s=it.src,k=Math.min(1,2000/Math.max(s.width,s.height)),c=mkCanvas(Math.round(s.width*k),Math.round(s.height*k)),x=c.getContext('2d');
  x.imageSmoothingQuality='high';x.drawImage(s,0,0,c.width,c.height);
  const jpg=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
- const body=JSON.stringify({image_url:await toB64(jpg),sync_mode:true});
- it.tried=true; // from here on the photo may be billed: never re-sent automatically
+ const body=JSON.stringify({image_url:await toB64(jpg),...extra,sync_mode:true});
+ if(main)it.tried=true; // from here on the photo may be billed: never re-sent automatically
+ const unbilled=()=>{if(main)it.tried=false};
  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),180000);
  let r;
- try{r=await fetch(FAL_RUN,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body,signal:ac.signal,referrerPolicy:'no-referrer',credentials:'omit',cache:'no-store'})}
+ try{r=await fetch(run,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body,signal:ac.signal,referrerPolicy:'no-referrer',credentials:'omit',cache:'no-store'})}
  catch(e){throw falErr(e.name==='AbortError'?'fal.ai не відповів за 3 хвилини. Натисніть «Повторити», щоб спробувати ще раз.':'Немає зв’язку з fal.ai, або браузер заблокував запит. Перевірте інтернет.')}
  finally{clearTimeout(to)}
  let j=null;try{j=await r.json()}catch(e){}
  if(!r.ok){
   const d=j&&(typeof j.detail==='string'?j.detail:Array.isArray(j.detail)?j.detail.map(v=>v&&v.msg).filter(Boolean).join('; '):j.error&&j.error.message)||'';
-  if(r.status===401){it.tried=false;throw falErr('Ключ fal.ai недійсний. Перевірте його в блоці «Акаунт fal.ai».',true)}
-  if(r.status===402||(r.status===403&&/balance|credit|locked|spend|billing|payment/i.test(d))){it.tried=false;throw falErr('Баланс fal.ai вичерпано або досягнуто ліміту витрат. Поповніть баланс на fal.ai і натисніть «Вирізати фон».',true)}
-  if(r.status===403){it.tried=false;throw falErr('Ключ не має доступу до моделі '+FAL_MODEL+'. Перевірте дозволи ключа й список дозволених моделей.',true)}
+  if(r.status===401){unbilled();throw falErr('Ключ fal.ai недійсний. Перевірте його в блоці «Акаунт fal.ai».',true)}
+  if(r.status===402||(r.status===403&&/balance|credit|locked|spend|billing|payment/i.test(d))){unbilled();throw falErr('Баланс fal.ai вичерпано або досягнуто ліміту витрат. Поповніть баланс на fal.ai і натисніть «Вирізати фон».',true)}
+  if(r.status===403){unbilled();throw falErr('Ключ не має доступу до моделі '+model+'. Перевірте дозволи ключа й список дозволених моделей.',!!main)}
   if(r.status===413)throw falErr('Фото завелике для fal.ai.');
   if(r.status===422)throw falErr('fal.ai не прийняв фото'+(d?': '+d:'.'));
   if(r.status===429)throw falErr('Забагато одночасних запитів до fal.ai. Зачекайте й натисніть «Повторити».');
@@ -506,7 +545,7 @@ async function falCut(it){
  }
  const url=j&&j.image&&j.image.url;
  if(!url)throw falErr('fal.ai повернув відповідь без зображення.');
- use.n++;saveUse();batchCalls++;
+ if(main)use.n++;else use.b=(use.b||0)+1;saveUse();batchCalls++;
  let bm;
  try{const ib=await (await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'})).blob();bm=await createImageBitmap(ib,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}
  catch(e){throw falErr('Не вдалося прочитати результат від fal.ai.')}
@@ -531,10 +570,18 @@ async function falGet(path){
  const key=falKey();if(!key)throw new Error('no key');
  return fetch(FAL_API+path,{headers:{'Authorization':'Key '+key},credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
 }
-async function loadPrice(){
- if(price)return price;
- try{const r=await falGet('/models/pricing?endpoint_id='+encodeURIComponent(FAL_MODEL));if(r.ok){const j=await r.json();price=(j.prices||[]).find(p=>p.endpoint_id===FAL_MODEL)||null}}catch(e){}
- return price;
+async function loadPrice(model){
+ if(price[model])return price[model];
+ try{const r=await falGet('/models/pricing?endpoint_id='+encodeURIComponent(model));if(r.ok){const j=await r.json();price[model]=(j.prices||[]).find(p=>p.endpoint_id===model)||null}}catch(e){}
+ return price[model];
+}
+// one line of the spend estimate: n images of one model
+function estLine(name,n,p,fallback){
+ if(!p&&fallback)p={unit_price:fallback,unit:'image',currency:'USD'};
+ const perImg=p&&/image|request|generation|output|call/i.test(p.unit||'');
+ return perImg?{t:`${name}: ${n} фото × ${money(p.unit_price,p.currency)} ≈ ${money(n*p.unit_price,p.currency)}`,v:n*p.unit_price,cur:p.currency}
+  :p?{t:`${name}: ${n} фото, ціна ${money(p.unit_price,p.currency)} за одиницю «${p.unit}»`}
+  :{t:`${name}: ${n} фото, ціну не вдалося отримати`};
 }
 let balSeq=0;
 async function refreshBal(){
@@ -547,14 +594,14 @@ async function refreshBal(){
   if(r.ok){const j=await r.json(),c=j&&j.credits;if(c&&typeof c.current_balance==='number'){if(seq!==balSeq)return;bv.textContent='Баланс: '+money(c.current_balance,c.currency);bx.textContent='';bx.classList.remove('err');$('#balr').disabled=false;if(c.current_balance<=0)falStatus('Баланс fal.ai порожній. Поповніть його, щоб вирізати фон у хмарі.',true);return}why='fal.ai не повернув суму балансу'}
   else why=r.status===401?'ключ недійсний':r.status===403?'ключ не має дозволу на перегляд балансу':'fal.ai відповів '+r.status;
  }catch(e){why='браузер заблокував запит або немає зв’язку'}
- await loadPrice();
+ const [pb,pr]=await Promise.all([loadPrice(FAL_MODEL),loadPrice(BRIA_MODEL)]);
  if(seq!==balSeq)return;
  $('#balr').disabled=false;
  bv.textContent='Баланс: недоступний';
- const p=price,perImg=p&&/image|request|generation|output|call/i.test(p.unit||'');
- const est=perImg?`≈ ${money(use.n*p.unit_price,p.currency)} (${use.n} фото × ${money(p.unit_price,p.currency)})`:p?`${use.n} фото, ціна моделі ${money(p.unit_price,p.currency)} за одиницю «${p.unit}»`:`${use.n} фото, ціну моделі не вдалося отримати`;
+ const a=estLine('Birefnet',use.n||0,pb),b=estLine('Bria',use.b||0,pr,BRIA_PRICE);
+ const tot=a.v!=null&&b.v!=null&&a.cur===b.cur?`; разом ≈ ${money(a.v+b.v,a.cur)}`:'';
  bx.classList.remove('err');
- bx.innerHTML=`Причина: ${esc(why)}. Витрати з цим ключем у цьому браузері, за оцінкою: ${esc(est)}. Точний баланс: <a href="${FAL_BILLING_URL}" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/billing</a>.`;
+ bx.innerHTML=`Причина: ${esc(why)}. Витрати з цим ключем у цьому браузері, за оцінкою: ${esc(a.t)}; ${esc(b.t)}${esc(tot)}. Точний баланс: <a href="${FAL_BILLING_URL}" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/billing</a>.`;
 }
 function syncKeyUi(){
  const has=!!falKey();$('#faldel').disabled=!has;
@@ -565,19 +612,19 @@ $('#falform').addEventListener('submit',e=>{
  e.preventDefault();const inp=$('#falkey'),v=inp.value.trim();inp.value='';
  if(!v||/\s/.test(v)){falStatus('Вставте ключ без пробілів.',true);return}
  try{localStorage.setItem(KEY_LS,v)}catch(err){falStatus('Браузер не дозволив зберегти ключ.',true);return}
- halt=null;price=null;use={n:0};saveUse();syncKeyUi();refreshBal();
+ halt=null;price={};use={n:0,b:0};saveUse();syncKeyUi();refreshBal();
  // photos that were never sent go out now; photos that were sent are not re-sent
- for(const it of items){if(it.wait)it.wait='';if(S.rmbg&&cloud()&&it.src&&!it.mask)queue(it)}
+ for(const it of items){if(it.wait)it.wait='';if(mode(it)==='cut'&&cloud()&&it.src&&!it.mask)queue(it)}
  stat();
 });
 $('#faldel').addEventListener('click',()=>{
  try{localStorage.removeItem(KEY_LS);localStorage.removeItem(USE_LS)}catch(e){}
- use={n:0};price=null;halt=null;$('#falkey').value='';
+ use={n:0,b:0};price={};halt=null;$('#falkey').value='';
  for(const it of Q.splice(0)){it.wait='Потрібен ключ fal.ai';render(it)}
  syncKeyUi();refreshBal();stat();
 });
 $('#balr').addEventListener('click',refreshBal);
-$('#cutgo').addEventListener('click',()=>{halt=null;syncKeyUi();for(const it of items)if(it.src&&!it.mask&&!it.busy)queue(it,true)});
+$('#cutgo').addEventListener('click',()=>{halt=null;syncKeyUi();for(const it of items)if(it.src&&!it.mask&&!it.busy&&mode(it)==='cut')queue(it,true)});
 syncKeyUi();if(cloud()&&falKey())refreshBal();
 function bbox(m){
  const s=Math.min(1,400/Math.max(m.width,m.height)),w=Math.max(1,Math.round(m.width*s)),h=Math.max(1,Math.round(m.height*s));
@@ -602,7 +649,7 @@ function fillBg(x,W,H){
 }
 async function render(it){
  if(!it.src||!items.includes(it))return;
- const useCut=!!it.mask&&(S.rmbg||it.edited);
+ const md=mode(it),useCut=!!it.mask&&md==='cut'; // «Лишити як є»: original background, only the frame
  const box=useCut?bbox(it.mask):[0,0,it.src.width,it.src.height],sw=box[2],sh=box[3];
  const [W,H]=useCut?dims(sw,sh):dims(it.src.width,it.src.height);
  const c=mkCanvas(W,H),x=c.getContext('2d');x.imageSmoothingQuality='high';
@@ -620,7 +667,7 @@ async function render(it){
  const bin=atob(data.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
  it.blob=new Blob([u8],{type:'image/jpeg'});
  if(it.url)URL.revokeObjectURL(it.url);it.url=URL.createObjectURL(it.blob);
- it.st=it.cutErr?'Фон не прибрано':S.rmbg&&!it.mask?(it.wait||'У черзі'):'Готово';
+ it.st=md==='keep'?'Готово':it.cutErr?'Фон не прибрано':!it.mask?(it.wait||'У черзі'):'Готово';
  upd(it);stat();
 }
 function renderAll(){for(const it of items)if(it.src&&!it.busy)render(it)}
@@ -655,7 +702,20 @@ function exif(m,W,H){
 const outName=it=>S.ren?`IMG_${it.meta.no}.JPG`:it.name.replace(/\.[^.]+$/,'')+'.jpg';
 function mkCard(it){
  const d=document.createElement('article');d.className='it';d.id='i'+it.id;
- d.innerHTML=`<div class="ph"><span class="st"></span></div><div class="bd"><div class="nm"></div><dl></dl><div class="ac"><button class="s" data-a="save" disabled>Зберегти</button><button data-a="edit" disabled>Підправити</button><button data-a="retry" style="grid-column:1/-1" hidden>Повторити вирізання (платно)</button><button data-a="del" style="grid-column:1/-1">Прибрати з пачки</button></div></div>`;
+ const n='c'+it.id;
+ d.innerHTML=`<div class="ph"><span class="st"></span><span class="cu" hidden>Крупний план</span></div><div class="bd"><div class="nm"></div>
+  <div class="seg" role="radiogroup" aria-label="Фон цього фото"><label><input type="radio" name="${n}m" value="cut"><span>Вирізати</span></label><label><input type="radio" name="${n}m" value="keep"><span>Лишити як є</span></label></div>
+  <div class="seg eg" role="radiogroup" aria-label="Чий результат вирізання" hidden></div>
+  <dl></dl>
+  <details class="br"><summary>Bria: вирізати з підказкою</summary><div>
+   <label class="f">Підказка для Bria<textarea rows="3" spellcheck="false"></textarea></label>
+   <div class="bria"><button type="button" data-a="bria">Вирізати через Bria</button><span>≈$0.018 за фото</span></div>
+  </div></details>
+  <div class="ac"><button class="s" data-a="save" disabled>Зберегти</button><button data-a="edit" disabled>Підправити</button><button data-a="retry" style="grid-column:1/-1" hidden>Повторити вирізання (платно)</button><button data-a="del" style="grid-column:1/-1">Прибрати з пачки</button></div></div>`;
+ const ta=d.querySelector('textarea');ta.value=it.prompt;ta.addEventListener('input',()=>{it.prompt=ta.value});
+ d.querySelector('.seg').addEventListener('change',e=>setMode(it,e.target.value));
+ d.querySelector('.eg').addEventListener('change',e=>{if(!it.res[e.target.value]||it.busy)return;setEng(it,e.target.value);render(it)}); // no new call: the saved result
+ d.querySelector('[data-a=bria]').addEventListener('click',()=>runBria(it));
  d.querySelector('[data-a=retry]').addEventListener('click',()=>{halt=null;queue(it,true)});
  d.querySelector('[data-a=save]').addEventListener('click',()=>saveFile(outName(it),it.blob));
  d.querySelector('[data-a=edit]').addEventListener('click',()=>openEd(it));
@@ -669,18 +729,56 @@ function upd(it){
  if(it.url){let im=d.querySelector('img');if(!im){im=document.createElement('img');im.alt='';d.querySelector('.ph').prepend(im)}im.src=it.url}
  d.querySelector('.nm').textContent=outName(it);
  const m=it.meta,rows=S.mm==='gen'?[['Дата',exDate(m.ts).replace(/^(\d+):(\d+):(\d+)/,'$3.$2.$1')],['Пристрій',DEVICES[m.di][0]],['Місце',m.gps&&CITIES[m.city]&&CITIES[m.city].length>1?`${CITIES[m.city][0]}, ${m.gps[0].toFixed(4)}, ${m.gps[1].toFixed(4)}`:'без GPS'],['Розмір',it.blob?Math.round(it.blob.size/1024)+' КБ':'—']]:[['Метадані','стерто'],['Розмір',it.blob?Math.round(it.blob.size/1024)+' КБ':'—']];
- const why=it.cutErr||(it.wait&&!it.mask&&S.rmbg?(it.wait==='Зупинено'&&halt?halt:it.wait==='Потрібен ключ fal.ai'?'Збережіть ключ у блоці «Акаунт fal.ai».':''):'');
- d.querySelector('dl').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')+(why?`<dt>${it.cutErr?'Помилка':'Увага'}</dt><dd>${esc(why.slice(0,200))}</dd>`:'');
+ const why=it.cutErr||(it.wait&&!it.mask&&mode(it)==='cut'?(it.wait==='Зупинено'&&halt?halt:it.wait==='Потрібен ключ fal.ai'?'Збережіть ключ у блоці «Акаунт fal.ai».':''):'');
+ d.querySelector('dl').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')+(why?`<dt>${it.cutErr?'Помилка':'Увага'}</dt><dd>${esc(why.slice(0,200))}</dd>`:'')+(it.briaErr?`<dt>Bria</dt><dd>${esc(it.briaErr.slice(0,200))}</dd>`:'');
  d.querySelector('[data-a=save]').disabled=!it.blob;
  d.querySelector('[data-a=edit]').disabled=!it.src||it.busy;
  d.querySelector('[data-a=retry]').hidden=!(it.cutErr&&cloud()&&!it.busy&&!Q.includes(it));
+ const md=mode(it);
+ for(const r of d.querySelectorAll(`input[name=c${it.id}m]`))r.checked=r.value===md;
+ d.querySelector('.cu').hidden=!it.closeup;
+ const ks=Object.keys(it.res),eg=d.querySelector('.eg');
+ eg.hidden=ks.length<2;eg.classList.toggle('e3',ks.length>2);
+ if(ks.length>=2){
+  const sig=ks.join()+'|'+it.eng;
+  if(eg.dataset.sig!==sig){eg.dataset.sig=sig;eg.innerHTML=ks.map(k=>`<label><input type="radio" name="c${it.id}e" value="${k}"${k===it.eng?' checked':''}><span>${ENG_NAME[k]}</span></label>`).join('')}
+ }
+ for(const r of eg.querySelectorAll('input'))r.disabled=it.busy;
+ d.querySelector('.br').hidden=!cloud();
+ const bb=d.querySelector('[data-a=bria]');bb.disabled=!it.src||it.busy||Q.includes(it);
+ bb.textContent=it.briaBusy?'Вирізаю через Bria…':'Вирізати через Bria';
+}
+// «Вирізати» / «Лишити як є» on one card. Going back to «Вирізати» reuses the saved cutout;
+// only a photo that was never cut is queued (and the queue never re-sends a photo already sent).
+function setMode(it,v){
+ it.userMode=v;
+ if(v==='keep'){const i=Q.indexOf(it);if(i>=0){Q.splice(i,1);it.st=''}} // not yet sent → not sent
+ else if(!it.mask&&!it.busy)queue(it);
+ if(!it.busy)render(it);else upd(it);
+ stat();
+}
+async function runBria(it){
+ if(!it.src||it.busy||Q.includes(it))return;
+ if(!falKey()){it.briaErr='Збережіть ключ у блоці «Акаунт fal.ai».';upd(it);return}
+ halt=null;syncKeyUi();
+ it.busy=true;it.briaBusy=true;it.briaErr=null;const prev=it.st;it.st='Вирізаю через Bria…';upd(it);stat();
+ try{
+  const r=await briaCut(it,(it.prompt||'').trim());
+  it.res.bria={mask:r.mask,auto:r.mask,rgb:r.rgb,closeup:isCloseup(r.mask)};
+  setEng(it,'bria');
+  if(mode(it)==='keep')it.userMode='cut'; // the user asked for this cutout: show it
+ }catch(e){
+  it.briaErr=String(e&&e.message||e);it.st=prev;
+  if(e&&e.stop)stopQueue(e.message);
+ }
+ it.busy=false;it.briaBusy=false;render(it);stat();idle();
 }
 function stat(){
  const n=items.length,ok=items.filter(i=>i.st==='Готово').length,w=items.filter(i=>i.busy||Q.includes(i)).length;
  $('#stat').textContent=n?`Готово ${ok} з ${n}`:'Фото ще немає';
  $('#zip').disabled=!items.some(i=>i.blob);$('#clear').disabled=!n;
  if(w&&(cloud()||SESS.isnet))prog(`Обробляю: лишилось ${w}`);else if(!w&&!edIt)prog(halt&&cloud()?'Хмарне вирізання зупинено. '+halt:'');
- const left=S.rmbg&&cloud()?items.filter(i=>i.src&&!i.mask&&!i.busy&&!Q.includes(i)).length:0;
+ const left=cloud()?items.filter(i=>i.src&&!i.mask&&!i.busy&&!Q.includes(i)&&mode(i)==='cut').length:0;
  $('#cutgo').hidden=!left;$('#cutgo').textContent=`Вирізати фон: ${left} фото (fal.ai, платно)`;
 }
 
@@ -722,7 +820,7 @@ function openEd(it){
 function closeEd(){$('#ed').classList.remove('on');document.body.style.overflow='';edIt=null;prog('')}
 for(const b of document.querySelectorAll('#ed .tools button'))b.addEventListener('click',()=>setTool(b.dataset.t));
 $('#ecancel').addEventListener('click',closeEd);
-$('#eok').addEventListener('click',()=>{const it=edIt;it.mask=mask;it.edited=true;closeEd();render(it)});
+$('#eok').addEventListener('click',()=>{const it=edIt;it.mask=mask;if(it.res[it.eng])it.res[it.eng].mask=mask;it.edited=true;it.userMode='cut';closeEd();render(it)});
 $('#eundo').addEventListener('click',()=>{const u=undo.pop();if(!u)return;mask=u.mask;pts=u.pts;low=u.low;edDraw()});
 $('#eauto').addEventListener('click',async()=>{
  if(!edIt||busy)return;
