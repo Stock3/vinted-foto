@@ -14,6 +14,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-
 h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
 button,select,input{font:inherit;color:inherit}
 button{cursor:pointer}
+[hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -27,7 +28,7 @@ header p{margin:8px 0 0;max-width:62ch}
 .pill{background:light-dark(#fff,#0b1726);border-radius:99px;padding:8px 14px;font-size:14px;font-weight:600}
 </style>
 <header><div>
- <div><h1>Фото для Vinted</h1><p>Закиньте пачку фото: сторінка прибере фон, підгонить кадр і запише нові метадані або зітре старі. Усе обробляється у вашому браузері, фото нікуди не надсилаються.</p></div>
+ <div><h1>Фото для Vinted</h1><p>Закиньте пачку фото: сторінка прибере фон, підгонить кадр і запише нові метадані або зітре старі. <span id="privacy">Усе обробляється у вашому браузері, фото нікуди не надсилаються.</span></p></div>
  <span class="pill" id="stat">Фото ще немає</span>
 </div></header>
 
@@ -59,11 +60,22 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .ghost{min-height:44px;border-radius:12px;padding:10px 16px;border:1px solid var(--line);background:var(--bg);font-weight:500}
 .btn{min-height:44px;border-radius:12px;padding:10px 18px;border:0;background:var(--acc);color:var(--acc-ink);font-weight:600}
 .btn:disabled,.ghost:disabled{opacity:.45;cursor:default}
+.kf{display:grid;gap:10px}
+input[type=password]{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink)}
+.bal{display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600}
+.bal .ghost{min-width:44px;padding:8px 12px}
+.hint a,.sub a{color:inherit}
+#falst.err,#balx.err{color:#d64545}
 </style>
 <main>
 <aside>
  <fieldset>
   <legend>Фон</legend>
+  <div class="seg" role="radiogroup" aria-label="Де вирізати фон">
+   <label><input type="radio" name="bm" value="cloud" checked> Хмара</label>
+   <label><input type="radio" name="bm" value="local"> Локально</label>
+  </div>
+  <p class="hint" id="bmhint"></p>
   <label class="row"><input type="checkbox" id="rmbg" checked> Прибирати фон автоматично</label>
   <p class="sub">Колір</p>
   <div class="sw" id="sw" role="group" aria-label="Колір фону"></div>
@@ -72,6 +84,17 @@ input[type=range]{width:100%;accent-color:var(--acc)}
   <label class="row"><input type="checkbox" id="shadow" checked> Легка тінь під річчю</label>
   <label class="f">Відступ від країв: <b id="padv">8%</b><input type="range" id="pad" min="2" max="20" value="8"></label>
   <p class="hint">Якщо фон вирізало неточно, натисніть «Підправити» на фото: там можна виділити річ кліком або підтерти пензлем.</p>
+ </fieldset>
+ <fieldset id="falbox">
+  <legend>Акаунт fal.ai</legend>
+  <form id="falform" class="kf" autocomplete="off">
+   <label class="f">API-ключ<input type="password" id="falkey" autocomplete="off" spellcheck="false" autocapitalize="off" data-lpignore="true" data-1p-ignore placeholder="Вставте ключ з fal.ai"></label>
+   <div class="two"><button type="submit" class="btn" id="falsave">Зберегти</button><button type="button" class="ghost" id="faldel">Видалити ключ</button></div>
+  </form>
+  <p class="sub" id="falst" aria-live="polite"></p>
+  <div class="bal"><span id="balv" aria-live="polite">Баланс: —</span><button type="button" class="ghost" id="balr" aria-label="Оновити баланс" title="Оновити баланс">↻</button></div>
+  <p class="hint" id="balx"></p>
+  <p class="hint">Ключ зберігається лише в цьому браузері й надсилається тільки на fal.ai. Створити ключ: <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/keys</a>.</p>
  </fieldset>
  <fieldset>
   <legend>Формат</legend>
@@ -140,6 +163,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
  <div class="bar">
   <button class="btn" id="zip" disabled>Завантажити все (ZIP)</button>
   <button class="ghost" id="clear" disabled>Очистити</button>
+  <button class="ghost" id="cutgo" hidden></button>
   <span id="prog" aria-live="polite"></span>
  </div>
  <div id="grid"></div>
@@ -218,7 +242,7 @@ const prog=t=>{$('#prog').textContent=t};
 const mkCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 
 // ---------- settings ----------
-const S={bg:'#ffffff',bgImg:'',rmbg:true,shadow:true,pad:8,ratio:'3:4',q:90,ren:true,mm:'gen',dev:'rand',d1:'',d2:'',series:true,city:'berlin',rad:3,artist:'',desc:''};
+const S={bgMode:'cloud',bg:'#ffffff',bgImg:'',rmbg:true,shadow:true,pad:8,ratio:'3:4',q:90,ren:true,mm:'gen',dev:'rand',d1:'',d2:'',series:true,city:'berlin',rad:3,artist:'',desc:''};
 try{Object.assign(S,JSON.parse(localStorage.getItem('vfoto')||'{}'))}catch(e){}
 const today=new Date();if(!S.d2)S.d2=ymd(today);if(!S.d1){const d=new Date(today);d.setDate(d.getDate()-7);S.d1=ymd(d)}
 const save=()=>{try{localStorage.setItem('vfoto',JSON.stringify(S))}catch(e){}};
@@ -228,7 +252,13 @@ $('#city').innerHTML='<option value="none">Не додавати</option>'+Objec
 const ids=['rmbg','shadow','pad','ratio','q','ren','dev','d1','d2','series','city','rad','artist','desc'];
 for(const k of ids){const el=$('#'+k);if(el.type==='checkbox')el.checked=S[k];else el.value=S[k]}
 document.querySelector(`input[name=mm][value=${S.mm}]`).checked=true;
-const syncUi=()=>{$('#padv').textContent=S.pad+'%';$('#qv').textContent=S.q;$('#genbox').style.display=S.mm==='gen'?'grid':'none'};
+if(S.bgMode!=='local')S.bgMode='cloud';
+document.querySelector(`input[name=bm][value=${S.bgMode}]`).checked=true;
+const cloud=()=>S.bgMode==='cloud';
+const syncUi=()=>{$('#padv').textContent=S.pad+'%';$('#qv').textContent=S.q;$('#genbox').style.display=S.mm==='gen'?'grid':'none';
+ $('#falbox').hidden=!cloud();
+ $('#bmhint').textContent=cloud()?'Фон вирізає модель BiRefNet v2 на серверах fal.ai. Це платно й потребує ключа fal.ai.':'Фон вирізає модель у вашому браузері, безкоштовно. Перший запуск завантажує близько 45 МБ.';
+ $('#privacy').textContent=cloud()&&S.rmbg?'Для вирізання фону кожне фото надсилається на fal.ai у вигляді JPEG без метаданих. Кадр, фон і метадані обробляються у вашому браузері.':'Усе обробляється у вашому браузері, фото нікуди не надсилаються.'};
 syncUi();
 
 // ---------- background images (presets + IndexedDB) ----------
@@ -296,8 +326,17 @@ let tm;const schedule=()=>{clearTimeout(tm);tm=setTimeout(renderAll,250)};
 for(const k of ids){$('#'+k).addEventListener('input',e=>{const el=e.target;S[k]=el.type==='checkbox'?el.checked:(el.type==='range'||el.type==='number')?+el.value:el.value;save();syncUi();
  if(metaKeys.includes(k)){regenAll();return}
  if(k==='rmbg'&&S.rmbg){for(const it of items)if(!it.mask&&!it.busy)queue(it)}
+ if(k==='rmbg'&&!S.rmbg&&cloud())Q.length=0; // not yet sent → not sent at all
  schedule()})}
 for(const r of document.querySelectorAll('input[name=mm]'))r.addEventListener('change',e=>{S.mm=e.target.value;save();syncUi();renderAll()});
+for(const r of document.querySelectorAll('input[name=bm]'))r.addEventListener('change',e=>{
+ S.bgMode=e.target.value;save();syncUi();
+ // photos waiting in the queue get re-queued under the new mode; what is already cut is kept
+ const wait=Q.splice(0);for(const it of wait){it.st='';it.wait=''}
+ for(const it of items){it.wait='';if(S.rmbg&&it.src&&!it.mask&&!it.busy)queue(it)}
+ if(cloud()&&falKey())refreshBal();
+ renderAll();stat();
+});
 $('#regen').addEventListener('click',regenAll);
 const drop=$('#drop');
 ['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
@@ -390,18 +429,156 @@ async function load(it){
  if(k<1){const c=mkCanvas(Math.round(bm.width*k),Math.round(bm.height*k)),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(bm,0,0,c.width,c.height);bm.close&&bm.close();it.src=c}else it.src=bm;
  if(S.rmbg)queue(it);else render(it);
 }
-const Q=[];let running=false;
-function queue(it){if(!Q.includes(it)){Q.push(it);it.st='У черзі';upd(it)}run()}
-async function run(){
- if(running)return;running=true;
- while(Q.length){
-  const it=Q.shift();if(!items.includes(it)||!it.src)continue;
-  it.busy=true;it.st='Вирізаю фон…';upd(it);stat();
-  try{it.auto=await isnetMask(it.src);it.mask=it.auto;it.cutErr=null}catch(e){console.error(e);it.cutErr=String(e.message||e)}
-  it.busy=false;render(it);stat();
+// Queue. Cloud mode: up to 2 parallel fal requests. Local mode: 1 at a time.
+// A paid call is only made from here. Automatic paths (new photo, key saved, mode switch)
+// never re-send a photo that was already sent (it.tried); only the user's buttons can (manual).
+const Q=[];let active=0,halt=null,batchCalls=0;
+function queue(it,manual){
+ if(!items.includes(it)||!it.src||it.busy||Q.includes(it))return;
+ if(cloud()){
+  if(it.tried&&!manual)return;
+  if(!falKey()){it.wait='Потрібен ключ fal.ai';render(it);stat();return}
+  if(halt&&!manual){it.wait='Зупинено';render(it);stat();return}
  }
- running=false;stat();
+ it.wait='';it.cutErr=null;Q.push(it);it.st='У черзі';upd(it);stat();pump();
 }
+function pump(){
+ while(Q.length&&active<(cloud()?2:1)){const it=Q.shift();if(items.includes(it)&&it.src&&!it.busy){active++;cut(it).finally(()=>{active--;pump();idle()})}}
+}
+function idle(){
+ if(active||Q.length)return;
+ stat();
+ if(batchCalls){batchCalls=0;refreshBal()}
+}
+async function cut(it){
+ it.busy=true;it.cutErr=null;it.st=cloud()?'Вирізаю фон у fal.ai…':'Вирізаю фон…';upd(it);stat();
+ try{
+  if(cloud()){
+   const r=await falCut(it);
+   it.auto=r.mask;it.mask=r.mask;it.csrc=r.rgb;
+  }else{
+   it.auto=await isnetMask(it.src);it.mask=it.auto;it.csrc=null;
+  }
+ }catch(e){
+  it.cutErr=String(e&&e.message||e);
+  if(e&&e.stop)stopQueue(e.message);
+ }
+ it.busy=false;render(it);stat();
+}
+function stopQueue(msg){
+ halt=msg;
+ for(const q of Q.splice(0)){q.wait='Зупинено';render(q)}
+ falStatus(msg,true);stat();
+}
+
+// ---------- fal.ai ----------
+const FAL_MODEL='fal-ai/birefnet/v2',FAL_RUN='https://fal.run/'+FAL_MODEL,FAL_API='https://api.fal.ai/v1',FAL_BILLING_URL='https://fal.ai/dashboard/billing';
+const KEY_LS='vfoto-fal-key',USE_LS='vfoto-fal-use';
+const falKey=()=>{try{return localStorage.getItem(KEY_LS)||''}catch(e){return ''}};
+let use={n:0};try{use=Object.assign(use,JSON.parse(localStorage.getItem(USE_LS)||'{}'))}catch(e){}
+const saveUse=()=>{try{localStorage.setItem(USE_LS,JSON.stringify(use))}catch(e){}};
+let price=null; // {unit_price,unit,currency} for FAL_MODEL, read with the user's key
+const falErr=(msg,stop)=>Object.assign(new Error(msg),{stop:!!stop});
+const toB64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
+async function falCut(it){
+ const key=falKey();if(!key)throw falErr('Немає ключа fal.ai',true);
+ // JPEG, max side 2000 px, quality 92. Canvas output carries no EXIF.
+ const s=it.src,k=Math.min(1,2000/Math.max(s.width,s.height)),c=mkCanvas(Math.round(s.width*k),Math.round(s.height*k)),x=c.getContext('2d');
+ x.imageSmoothingQuality='high';x.drawImage(s,0,0,c.width,c.height);
+ const jpg=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+ const body=JSON.stringify({image_url:await toB64(jpg),sync_mode:true});
+ it.tried=true; // from here on the photo may be billed: never re-sent automatically
+ const ac=new AbortController(),to=setTimeout(()=>ac.abort(),180000);
+ let r;
+ try{r=await fetch(FAL_RUN,{method:'POST',headers:{'Authorization':'Key '+key,'Content-Type':'application/json'},body,signal:ac.signal,referrerPolicy:'no-referrer',credentials:'omit',cache:'no-store'})}
+ catch(e){throw falErr(e.name==='AbortError'?'fal.ai не відповів за 3 хвилини. Натисніть «Повторити», щоб спробувати ще раз.':'Немає зв’язку з fal.ai, або браузер заблокував запит. Перевірте інтернет.')}
+ finally{clearTimeout(to)}
+ let j=null;try{j=await r.json()}catch(e){}
+ if(!r.ok){
+  const d=j&&(typeof j.detail==='string'?j.detail:Array.isArray(j.detail)?j.detail.map(v=>v&&v.msg).filter(Boolean).join('; '):j.error&&j.error.message)||'';
+  if(r.status===401){it.tried=false;throw falErr('Ключ fal.ai недійсний. Перевірте його в блоці «Акаунт fal.ai».',true)}
+  if(r.status===402||(r.status===403&&/balance|credit|locked|spend|billing|payment/i.test(d))){it.tried=false;throw falErr('Баланс fal.ai вичерпано або досягнуто ліміту витрат. Поповніть баланс на fal.ai і натисніть «Вирізати фон».',true)}
+  if(r.status===403){it.tried=false;throw falErr('Ключ не має доступу до моделі '+FAL_MODEL+'. Перевірте дозволи ключа й список дозволених моделей.',true)}
+  if(r.status===413)throw falErr('Фото завелике для fal.ai.');
+  if(r.status===422)throw falErr('fal.ai не прийняв фото'+(d?': '+d:'.'));
+  if(r.status===429)throw falErr('Забагато одночасних запитів до fal.ai. Зачекайте й натисніть «Повторити».');
+  throw falErr('Помилка fal.ai ('+r.status+')'+(d?': '+d:'')+'. Натисніть «Повторити», щоб спробувати ще раз.');
+ }
+ const url=j&&j.image&&j.image.url;
+ if(!url)throw falErr('fal.ai повернув відповідь без зображення.');
+ use.n++;saveUse();batchCalls++;
+ let bm;
+ try{const ib=await (await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer'})).blob();bm=await createImageBitmap(ib,{premultiplyAlpha:'none',colorSpaceConversion:'none'})}
+ catch(e){throw falErr('Не вдалося прочитати результат від fal.ai.')}
+ return falMerge(it.src,bm);
+}
+// alpha from fal → mask; RGB from fal where alpha>0, original pixels elsewhere (so «Підправити» can restore them)
+function falMerge(src,res){
+ const W=src.width,H=src.height;
+ const rc=mkCanvas(W,H),rx=rc.getContext('2d',{willReadFrequently:true});rx.imageSmoothingQuality='high';rx.drawImage(res,0,0,W,H);res.close&&res.close();
+ const oc=mkCanvas(W,H),ox=oc.getContext('2d',{willReadFrequently:true});ox.drawImage(src,0,0);
+ const rd=rx.getImageData(0,0,W,H),od=ox.getImageData(0,0,W,H),a=rd.data,o=od.data;
+ const mc=mkCanvas(W,H),mx=mc.getContext('2d'),md=mx.createImageData(W,H),m=md.data;
+ let any=false;
+ for(let i=0;i<a.length;i+=4){const al=a[i+3];m[i]=m[i+1]=m[i+2]=255;m[i+3]=al;if(al>0){any=true;o[i]=a[i];o[i+1]=a[i+1];o[i+2]=a[i+2]}}
+ if(!any)throw falErr('fal.ai не знайшов річ на фото: маска порожня. Спробуйте «Підправити».');
+ mx.putImageData(md,0,0);ox.putImageData(od,0,0);
+ return {mask:mc,rgb:oc};
+}
+function falStatus(t,err){const e=$('#falst');e.textContent=t||'';e.classList.toggle('err',!!err)}
+function money(v,cur){try{return new Intl.NumberFormat('uk-UA',{style:'currency',currency:cur||'USD',maximumFractionDigits:v<1?3:2}).format(v)}catch(e){return v+' '+(cur||'')}}
+async function falGet(path){
+ const key=falKey();if(!key)throw new Error('no key');
+ return fetch(FAL_API+path,{headers:{'Authorization':'Key '+key},credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'});
+}
+async function loadPrice(){
+ if(price)return price;
+ try{const r=await falGet('/models/pricing?endpoint_id='+encodeURIComponent(FAL_MODEL));if(r.ok){const j=await r.json();price=(j.prices||[]).find(p=>p.endpoint_id===FAL_MODEL)||null}}catch(e){}
+ return price;
+}
+let balSeq=0;
+async function refreshBal(){
+ const seq=++balSeq,bv=$('#balv'),bx=$('#balx');
+ if(!falKey()){bv.textContent='Баланс: —';bx.textContent='';bx.classList.remove('err');return}
+ bv.textContent='Баланс: оновлюю…';$('#balr').disabled=true;
+ let why='';
+ try{
+  const r=await falGet('/account/billing?expand=credits');
+  if(r.ok){const j=await r.json(),c=j&&j.credits;if(c&&typeof c.current_balance==='number'){if(seq!==balSeq)return;bv.textContent='Баланс: '+money(c.current_balance,c.currency);bx.textContent='';bx.classList.remove('err');$('#balr').disabled=false;if(c.current_balance<=0)falStatus('Баланс fal.ai порожній. Поповніть його, щоб вирізати фон у хмарі.',true);return}why='fal.ai не повернув суму балансу'}
+  else why=r.status===401?'ключ недійсний':r.status===403?'ключ не має дозволу на перегляд балансу':'fal.ai відповів '+r.status;
+ }catch(e){why='браузер заблокував запит або немає зв’язку'}
+ await loadPrice();
+ if(seq!==balSeq)return;
+ $('#balr').disabled=false;
+ bv.textContent='Баланс: недоступний';
+ const p=price,perImg=p&&/image|request|generation|output|call/i.test(p.unit||'');
+ const est=perImg?`≈ ${money(use.n*p.unit_price,p.currency)} (${use.n} фото × ${money(p.unit_price,p.currency)})`:p?`${use.n} фото, ціна моделі ${money(p.unit_price,p.currency)} за одиницю «${p.unit}»`:`${use.n} фото, ціну моделі не вдалося отримати`;
+ bx.classList.remove('err');
+ bx.innerHTML=`Причина: ${esc(why)}. Витрати з цим ключем у цьому браузері, за оцінкою: ${esc(est)}. Точний баланс: <a href="${FAL_BILLING_URL}" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/billing</a>.`;
+}
+function syncKeyUi(){
+ const has=!!falKey();$('#faldel').disabled=!has;
+ $('#falkey').placeholder=has?'Збережено. Новий ключ замінить старий':'Вставте ключ з fal.ai';
+ if(!halt)falStatus(has?'Ключ збережено в цьому браузері.':'Ключа немає. Без нього фон у хмарі не вирізається.',!has&&cloud());
+}
+$('#falform').addEventListener('submit',e=>{
+ e.preventDefault();const inp=$('#falkey'),v=inp.value.trim();inp.value='';
+ if(!v||/\s/.test(v)){falStatus('Вставте ключ без пробілів.',true);return}
+ try{localStorage.setItem(KEY_LS,v)}catch(err){falStatus('Браузер не дозволив зберегти ключ.',true);return}
+ halt=null;price=null;use={n:0};saveUse();syncKeyUi();refreshBal();
+ // photos that were never sent go out now; photos that were sent are not re-sent
+ for(const it of items){if(it.wait)it.wait='';if(S.rmbg&&cloud()&&it.src&&!it.mask)queue(it)}
+ stat();
+});
+$('#faldel').addEventListener('click',()=>{
+ try{localStorage.removeItem(KEY_LS);localStorage.removeItem(USE_LS)}catch(e){}
+ use={n:0};price=null;halt=null;$('#falkey').value='';
+ for(const it of Q.splice(0)){it.wait='Потрібен ключ fal.ai';render(it)}
+ syncKeyUi();refreshBal();stat();
+});
+$('#balr').addEventListener('click',refreshBal);
+$('#cutgo').addEventListener('click',()=>{halt=null;syncKeyUi();for(const it of items)if(it.src&&!it.mask&&!it.busy)queue(it,true)});
+syncKeyUi();if(cloud()&&falKey())refreshBal();
 function bbox(m){
  const s=Math.min(1,400/Math.max(m.width,m.height)),w=Math.max(1,Math.round(m.width*s)),h=Math.max(1,Math.round(m.height*s));
  const c=mkCanvas(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0,w,h);
@@ -412,7 +589,7 @@ function bbox(m){
  return [Math.max(0,r[0]),Math.max(0,r[1]),Math.min(m.width,r[2])-Math.max(0,r[0]),Math.min(m.height,r[3])-Math.max(0,r[1])];
 }
 function cutout(it){
- const c=mkCanvas(it.src.width,it.src.height),x=c.getContext('2d');x.drawImage(it.src,0,0);x.globalCompositeOperation='destination-in';x.drawImage(it.mask,0,0);return c;
+ const c=mkCanvas(it.src.width,it.src.height),x=c.getContext('2d');x.drawImage(it.csrc||it.src,0,0);x.globalCompositeOperation='destination-in';x.drawImage(it.mask,0,0);return c;
 }
 function dims(sw,sh){
  if(S.ratio==='3:4')return[1200,1600];if(S.ratio==='4:5')return[1280,1600];if(S.ratio==='1:1')return[1600,1600];
@@ -443,7 +620,7 @@ async function render(it){
  const bin=atob(data.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
  it.blob=new Blob([u8],{type:'image/jpeg'});
  if(it.url)URL.revokeObjectURL(it.url);it.url=URL.createObjectURL(it.blob);
- it.st=it.cutErr?'Фон не прибрано':S.rmbg&&!it.mask?'У черзі':'Готово';
+ it.st=it.cutErr?'Фон не прибрано':S.rmbg&&!it.mask?(it.wait||'У черзі'):'Готово';
  upd(it);stat();
 }
 function renderAll(){for(const it of items)if(it.src&&!it.busy)render(it)}
@@ -478,7 +655,8 @@ function exif(m,W,H){
 const outName=it=>S.ren?`IMG_${it.meta.no}.JPG`:it.name.replace(/\.[^.]+$/,'')+'.jpg';
 function mkCard(it){
  const d=document.createElement('article');d.className='it';d.id='i'+it.id;
- d.innerHTML=`<div class="ph"><span class="st"></span></div><div class="bd"><div class="nm"></div><dl></dl><div class="ac"><button class="s" data-a="save" disabled>Зберегти</button><button data-a="edit" disabled>Підправити</button><button data-a="del" style="grid-column:1/-1">Прибрати з пачки</button></div></div>`;
+ d.innerHTML=`<div class="ph"><span class="st"></span></div><div class="bd"><div class="nm"></div><dl></dl><div class="ac"><button class="s" data-a="save" disabled>Зберегти</button><button data-a="edit" disabled>Підправити</button><button data-a="retry" style="grid-column:1/-1" hidden>Повторити вирізання (платно)</button><button data-a="del" style="grid-column:1/-1">Прибрати з пачки</button></div></div>`;
+ d.querySelector('[data-a=retry]').addEventListener('click',()=>{halt=null;queue(it,true)});
  d.querySelector('[data-a=save]').addEventListener('click',()=>saveFile(outName(it),it.blob));
  d.querySelector('[data-a=edit]').addEventListener('click',()=>openEd(it));
  d.querySelector('[data-a=del]').addEventListener('click',()=>{const i=items.indexOf(it);if(i>=0)items.splice(i,1);if(it.url)URL.revokeObjectURL(it.url);d.remove();stat()});
@@ -486,20 +664,24 @@ function mkCard(it){
 }
 function upd(it){
  const d=$('#i'+it.id);if(!d)return;
- const st=d.querySelector('.st');st.textContent=it.st;st.className='st'+(it.st==='Готово'?' ok':it.err||it.st==='Фон не прибрано'?' err':'');
+ const st=d.querySelector('.st');st.textContent=it.st;st.className='st'+(it.st==='Готово'?' ok':it.err||it.st==='Фон не прибрано'||it.st==='Зупинено'?' err':'');
  d.querySelector('.ph').style.aspectRatio=S.ratio==='0'?'3/4':S.ratio.replace(':','/');
  if(it.url){let im=d.querySelector('img');if(!im){im=document.createElement('img');im.alt='';d.querySelector('.ph').prepend(im)}im.src=it.url}
  d.querySelector('.nm').textContent=outName(it);
  const m=it.meta,rows=S.mm==='gen'?[['Дата',exDate(m.ts).replace(/^(\d+):(\d+):(\d+)/,'$3.$2.$1')],['Пристрій',DEVICES[m.di][0]],['Місце',m.gps&&CITIES[m.city]&&CITIES[m.city].length>1?`${CITIES[m.city][0]}, ${m.gps[0].toFixed(4)}, ${m.gps[1].toFixed(4)}`:'без GPS'],['Розмір',it.blob?Math.round(it.blob.size/1024)+' КБ':'—']]:[['Метадані','стерто'],['Розмір',it.blob?Math.round(it.blob.size/1024)+' КБ':'—']];
- d.querySelector('dl').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')+(it.cutErr?`<dt>Помилка</dt><dd>${esc(it.cutErr.slice(0,140))}</dd>`:'');
+ const why=it.cutErr||(it.wait&&!it.mask&&S.rmbg?(it.wait==='Зупинено'&&halt?halt:it.wait==='Потрібен ключ fal.ai'?'Збережіть ключ у блоці «Акаунт fal.ai».':''):'');
+ d.querySelector('dl').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')+(why?`<dt>${it.cutErr?'Помилка':'Увага'}</dt><dd>${esc(why.slice(0,200))}</dd>`:'');
  d.querySelector('[data-a=save]').disabled=!it.blob;
  d.querySelector('[data-a=edit]').disabled=!it.src||it.busy;
+ d.querySelector('[data-a=retry]').hidden=!(it.cutErr&&cloud()&&!it.busy&&!Q.includes(it));
 }
 function stat(){
  const n=items.length,ok=items.filter(i=>i.st==='Готово').length,w=items.filter(i=>i.busy||Q.includes(i)).length;
  $('#stat').textContent=n?`Готово ${ok} з ${n}`:'Фото ще немає';
  $('#zip').disabled=!items.some(i=>i.blob);$('#clear').disabled=!n;
- if(w&&SESS.isnet)prog(`Обробляю: лишилось ${w}`);else if(!w&&!edIt)prog('');
+ if(w&&(cloud()||SESS.isnet))prog(`Обробляю: лишилось ${w}`);else if(!w&&!edIt)prog(halt&&cloud()?'Хмарне вирізання зупинено. '+halt:'');
+ const left=S.rmbg&&cloud()?items.filter(i=>i.src&&!i.mask&&!i.busy&&!Q.includes(i)).length:0;
+ $('#cutgo').hidden=!left;$('#cutgo').textContent=`Вирізати фон: ${left} фото (fal.ai, платно)`;
 }
 
 // ---------- downloads ----------
@@ -520,7 +702,7 @@ function edDraw(){
  if(!edIt)return;const s=edIt.src;
  ex.clearRect(0,0,ec.width,ec.height);
  ex.globalAlpha=.28;ex.drawImage(s,0,0,ec.width,ec.height);ex.globalAlpha=1;
- const c=mkCanvas(s.width,s.height),x=c.getContext('2d');x.drawImage(s,0,0);x.globalCompositeOperation='destination-in';x.drawImage(mask,0,0);
+ const c=mkCanvas(s.width,s.height),x=c.getContext('2d');x.drawImage(edIt.csrc||s,0,0);x.globalCompositeOperation='destination-in';x.drawImage(mask,0,0);
  ex.drawImage(c,0,0,ec.width,ec.height);
  ex.globalCompositeOperation='source-over';
  for(const p of pts){const X=p.x*ec.width/s.width,Y=p.y*ec.height/s.height;ex.beginPath();ex.arc(X,Y,9,0,7);ex.fillStyle=p.l?'#1f9d55':'#d64545';ex.fill();ex.lineWidth=3;ex.strokeStyle='#fff';ex.stroke()}
@@ -534,7 +716,8 @@ function openEd(it){
  mask=it.mask?cloneMask(it.mask):(()=>{const c=mkCanvas(it.src.width,it.src.height),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);return c})();
  const k=Math.min(1,1400/Math.max(it.src.width,it.src.height));ec.width=Math.round(it.src.width*k);ec.height=Math.round(it.src.height*k);
  $('#ed').classList.add('on');document.body.style.overflow='hidden';setTool('add');edDraw();emsg('');
- if(!it.emb){emsg('Готую виділення кліком… перший раз до хвилини');samEmbed(it).then(()=>emsg('')).catch(e=>emsg('Виділення кліком недоступне: '+(e.message||e)))}
+ // cloud mode: the click-selection model (~115 MB) loads only on the first click, not on open
+ if(!it.emb&&!cloud()){emsg('Готую виділення кліком… перший раз до хвилини');samEmbed(it).then(()=>emsg('')).catch(e=>emsg('Виділення кліком недоступне: '+(e.message||e)))}
 }
 function closeEd(){$('#ed').classList.remove('on');document.body.style.overflow='';edIt=null;prog('')}
 for(const b of document.querySelectorAll('#ed .tools button'))b.addEventListener('click',()=>setTool(b.dataset.t));
@@ -542,7 +725,9 @@ $('#ecancel').addEventListener('click',closeEd);
 $('#eok').addEventListener('click',()=>{const it=edIt;it.mask=mask;it.edited=true;closeEd();render(it)});
 $('#eundo').addEventListener('click',()=>{const u=undo.pop();if(!u)return;mask=u.mask;pts=u.pts;low=u.low;edDraw()});
 $('#eauto').addEventListener('click',async()=>{
- if(!edIt||busy)return;pushUndo();
+ if(!edIt||busy)return;
+ if(!edIt.auto&&cloud()){emsg('Хмарної маски для цього фото ще немає. Закрийте редактор і запустіть вирізання на картці.');return}
+ pushUndo();
  if(!edIt.auto){busy=true;emsg('Вирізаю фон…');try{edIt.auto=await isnetMask(edIt.src)}catch(e){emsg('Помилка: '+(e.message||e));busy=false;return}busy=false;emsg('')}
  mask=cloneMask(edIt.auto);pts=[];low=null;edDraw();
 });

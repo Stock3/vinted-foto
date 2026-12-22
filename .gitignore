@@ -1,0 +1,6 @@
+photo/
+.env
+.env.*
+*.zip
+Thumbs.db
+.DS_Store
