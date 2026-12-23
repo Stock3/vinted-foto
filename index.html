@@ -2,218 +2,548 @@
 <html lang="uk">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Фото для Vinted</title>
 <script src="coi-serviceworker.min.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1726);--ink:light-dark(#10223a,#e8f1fa);--mut:light-dark(#4d6178,#9fb3c8);--sky:light-dark(#4fb3e8,#1d4f73);--line:light-dark(#d6e3ee,#24384f);--card:light-dark(#f3f8fc,#11223a);--acc:#ff7a1a;--acc-ink:#1a0d00}
+:root{color-scheme:light dark;
+ --bg:light-dark(#f5f5f3,#121211);--sf:light-dark(#ffffff,#1c1c1b);--sf2:light-dark(#eeeeeb,#272725);--sf3:light-dark(#e4e4e0,#32322f);
+ --ink:light-dark(#1c1c1a,#ececea);--mut:light-dark(#62625c,#a4a49d);--line:light-dark(#e2e2dd,#2e2e2b);
+ --acc:#ff7a1a;--acc-ink:#1a0d00;--acc-soft:light-dark(#ffe9d8,#3d2615);--acc-text:light-dark(#a94600,#ffa463);
+ --err:light-dark(#b42318,#ff8f85);--err-soft:light-dark(#fdeceb,#3a1c1a);
+ --hh:56px;--gap:16px}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.05;margin:0}
-button,select,input{font:inherit;color:inherit}
+html{scroll-padding-top:calc(var(--hh) + 8px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3{line-height:1.2;margin:0;font-weight:650}
+h2{font-size:22px}h3{font-size:17px}
+p{margin:0}
+a{color:var(--acc-text)}
+button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<style>
-header{background:var(--sky);color:light-dark(#10223a,#fff);padding:28px 16px 30px}
-header>div{max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
-header h1{font-size:clamp(32px,5vw,48px)}
-header p{margin:8px 0 0;max-width:62ch}
-.pill{background:light-dark(#fff,#0b1726);border-radius:99px;padding:8px 14px;font-size:14px;font-weight:600}
-</style>
-<header><div>
- <div><h1>Фото для Vinted</h1><p>Закиньте пачку фото: сторінка прибере фон, підгонить кадр і запише нові метадані або зітре старі. <span id="privacy">Усе обробляється у вашому браузері, фото нікуди не надсилаються.</span></p></div>
- <span class="pill" id="stat">Фото ще немає</span>
-</div></header>
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-<style>
-main{max-width:1240px;margin:auto;padding:20px 16px 48px;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
-aside{display:grid;gap:14px}
-fieldset{border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin:0;display:grid;gap:12px}
-legend{font-family:Outfit,sans-serif;font-weight:700;font-size:20px;padding:0 6px}
-label.row{display:flex;gap:10px;align-items:center;min-height:32px}
-label.f{display:grid;gap:4px;font-size:14px;color:var(--mut)}
-input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--acc);flex:none}
-select,input[type=text],input[type=date],input[type=number]{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink)}
-input[type=range]{width:100%;accent-color:var(--acc)}
-.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+/* ---------- top bar & tabs ---------- */
+.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top)}
+.top>div{max-width:1240px;margin:auto;height:var(--hh);padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.brand{font-size:16px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[role=tablist]{display:flex;gap:4px}
+[role=tab]{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:10px;color:var(--mut);text-decoration:none;font-size:15px;font-weight:550;position:relative}
+[role=tab]:hover{color:var(--ink);background:var(--sf2)}
+[role=tab][aria-selected=true]{color:var(--ink)}
+[role=tab][aria-selected=true]::after{content:"";position:absolute;left:14px;right:14px;bottom:-6px;height:3px;border-radius:3px;background:var(--acc)}
+.hbal{justify-self:end;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:99px;background:var(--sf2);color:var(--ink);text-decoration:none;font-size:15px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hbal:hover{background:var(--sf3)}
+.hbal[data-s=add]{background:var(--acc);color:var(--acc-ink)}
+.hbal[data-s=low]{color:var(--err)}
+@media (max-width:1100px) and (min-width:761px){[role=tab] svg.i{display:none}[role=tab]{padding:0 12px}[role=tab][aria-selected=true]::after{left:12px;right:12px}.top>div{gap:12px}}
+@media (max-width:760px){
+ :root{--hh:52px;--bb:calc(64px + env(safe-area-inset-bottom))}
+ .top>div{grid-template-columns:1fr auto}
+ body{padding-bottom:var(--bb)}
+ [role=tablist]{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--sf);border-top:1px solid var(--line);padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);gap:0}
+ [role=tab]{flex:1 1 0;flex-direction:column;justify-content:center;gap:3px;min-height:64px;padding:6px 2px;border-radius:0;font-size:12px;font-weight:550}
+ [role=tab]:hover{background:none}
+ [role=tab][aria-selected=true]{color:var(--acc-text)}
+ [role=tab][aria-selected=true]::after{left:30%;right:30%;top:0;bottom:auto}
+ [role=tab] svg.i{width:22px;height:22px}
+ .hbal{padding:0 12px;font-size:14px}
+}
+
+/* ---------- common ---------- */
+main{max-width:1240px;margin:auto;padding:24px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+[role=tabpanel]{display:grid;gap:20px}
+[role=tabpanel]:focus{outline:none}
+.ph2{display:grid;gap:4px}
+.ph2 p{color:var(--mut)}
+.box{background:var(--sf);border-radius:16px;padding:20px;display:grid;gap:14px;align-content:start}
+.box>h3{display:flex;align-items:center;gap:10px}
+label.row{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+label.f{display:grid;gap:6px;font-size:14px;color:var(--mut)}
+label.f b{color:var(--ink);font-weight:600}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;accent-color:var(--acc);flex:none;margin:0}
+select,input[type=text],input[type=date],input[type=number],input[type=password],textarea{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--sf2);color:var(--ink)}
+select:focus-visible,input:focus-visible,textarea:focus-visible{outline-offset:0}
+textarea{resize:vertical;line-height:1.4}
+input[type=range]{width:100%;min-height:44px;accent-color:var(--acc);margin:0}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.sub{font-size:14px;color:var(--mut);font-weight:550}
+.hint{font-size:14px;color:var(--mut)}
+.err{color:var(--err)}
+.btn,.ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border-radius:12px;padding:10px 18px;border:0;font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap}
+.btn{background:var(--acc);color:var(--acc-ink)}
+.btn:hover{background:#ff8a33}
+.ghost{background:var(--sf2);color:var(--ink);font-weight:550}
+.ghost:hover{background:var(--sf3)}
+.btn:disabled,.ghost:disabled{opacity:.45;cursor:default}
+.ib{width:44px;height:44px;padding:0;border-radius:12px}
+/* segmented control */
+.seg{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;background:var(--sf2);border-radius:12px;padding:3px;gap:3px}
+.seg label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 8px;border-radius:9px;font-size:15px;cursor:pointer;text-align:center;color:var(--mut);font-weight:550}
+.seg label:has(input:checked){background:var(--acc-soft);color:var(--ink);font-weight:650}
+.seg label:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:0}
+.seg label:has(input:disabled){cursor:default;opacity:.6}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+/* swatches */
 .sw{display:flex;flex-wrap:wrap;gap:8px}
-.sw>button,.sw>label,.sw>span{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);padding:0;background-size:cover;background-position:center;position:relative}
-.sw>button[aria-pressed=true],.sw>span[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
-.sw>label{border-style:dashed;border-color:var(--mut);display:grid;place-items:center;overflow:hidden;font-size:20px;color:var(--mut);cursor:pointer}
+.sw>button,.sw>label,.sw>span{width:44px;height:44px;border-radius:50%;border:1px solid light-dark(rgba(0,0,0,.14),rgba(255,255,255,.28));padding:0;background-size:cover;background-position:center;position:relative;flex:none}
+.sw>button[aria-pressed=true],.sw>span:has(>button[aria-pressed=true]),.sw>label.on{outline:3px solid var(--acc);outline-offset:2px}
+.sw>label{border:1.5px dashed var(--mut);display:grid;place-items:center;color:var(--mut);cursor:pointer}
+.sw>label.on{border-style:solid}
+.sw>label:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
 .sw>label input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .sw>span>button{width:100%;height:100%;border:0;border-radius:50%;background:transparent}
-.sw>span>i{position:absolute;right:-6px;top:-6px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);font:600 13px/20px Inter;text-align:center;font-style:normal;cursor:pointer}
-.sub{font-size:14px;color:var(--mut);margin:0}
-.hint{font-size:13px;color:var(--mut);margin:0}
-.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg label{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-size:15px;cursor:pointer;text-align:center}
-.seg label:has(input:checked){background:var(--acc);color:var(--acc-ink);font-weight:600}
-.seg input{position:absolute;opacity:0;width:1px;height:1px}
-.ghost{min-height:44px;border-radius:12px;padding:10px 16px;border:1px solid var(--line);background:var(--bg);font-weight:500}
-.btn{min-height:44px;border-radius:12px;padding:10px 18px;border:0;background:var(--acc);color:var(--acc-ink);font-weight:600}
-.btn:disabled,.ghost:disabled{opacity:.45;cursor:default}
-.kf{display:grid;gap:10px}
-input[type=password]{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink)}
-.bal{display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:600}
-.bal .ghost{min-width:44px;padding:8px 12px}
-.hint a,.sub a{color:inherit}
-#falst.err,#balx.err{color:#d64545}
-</style>
-<main>
-<aside>
- <fieldset>
-  <legend>Фон</legend>
-  <div class="seg" role="radiogroup" aria-label="Де вирізати фон">
-   <label><input type="radio" name="bm" value="cloud" checked> Хмара</label>
-   <label><input type="radio" name="bm" value="local"> Локально</label>
-  </div>
-  <p class="hint" id="bmhint"></p>
-  <label class="row"><input type="checkbox" id="rmbg" checked> Прибирати фон автоматично</label>
-  <p class="sub">Колір</p>
-  <div class="sw" id="sw" role="group" aria-label="Колір фону"></div>
-  <p class="sub">Картинка</p>
-  <div class="sw" id="tx" role="group" aria-label="Фон-картинка"></div>
-  <label class="row"><input type="checkbox" id="shadow" checked> Легка тінь під річчю</label>
-  <label class="f">Відступ від країв: <b id="padv">8%</b><input type="range" id="pad" min="2" max="20" value="8"></label>
-  <p class="hint">Якщо фон вирізало неточно, натисніть «Підправити» на фото: там можна виділити річ кліком або підтерти пензлем.</p>
- </fieldset>
- <fieldset id="falbox">
-  <legend>Акаунт fal.ai</legend>
-  <form id="falform" class="kf" autocomplete="off">
-   <label class="f">API-ключ<input type="password" id="falkey" autocomplete="off" spellcheck="false" autocapitalize="off" data-lpignore="true" data-1p-ignore placeholder="Вставте ключ з fal.ai"></label>
-   <div class="two"><button type="submit" class="btn" id="falsave">Зберегти</button><button type="button" class="ghost" id="faldel">Видалити ключ</button></div>
-  </form>
-  <p class="sub" id="falst" aria-live="polite"></p>
-  <div class="bal"><span id="balv" aria-live="polite">Баланс: —</span><button type="button" class="ghost" id="balr" aria-label="Оновити баланс" title="Оновити баланс">↻</button></div>
-  <p class="hint" id="balx"></p>
-  <p class="hint">Ключ зберігається лише в цьому браузері й надсилається тільки на fal.ai. Створити ключ: <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/keys</a>.</p>
- </fieldset>
- <fieldset>
-  <legend>Формат</legend>
-  <label class="f">Кадр
-   <select id="ratio">
-    <option value="3:4">3:4 вертикальний, 1200×1600 (рекомендовано)</option>
-    <option value="4:5">4:5 вертикальний, 1280×1600</option>
-    <option value="1:1">1:1 квадрат, 1600×1600</option>
-    <option value="0">Як в оригіналі, довша сторона 1600</option>
-   </select></label>
-  <label class="f">Якість JPG: <b id="qv">90</b><input type="range" id="q" min="70" max="100" value="90"></label>
-  <label class="row"><input type="checkbox" id="ren" checked> Назви файлів як з iPhone (IMG_1234.JPG)</label>
- </fieldset>
- <fieldset>
-  <legend>Метадані</legend>
-  <div class="seg">
-   <label><input type="radio" name="mm" value="gen" checked> Згенерувати</label>
-   <label><input type="radio" name="mm" value="strip"> Стерти все</label>
-  </div>
-  <div id="genbox" style="display:grid;gap:12px">
-   <label class="f">Пристрій<select id="dev"></select></label>
-   <div class="two">
-    <label class="f">Дата від<input type="date" id="d1"></label>
-    <label class="f">Дата до<input type="date" id="d2"></label>
-   </div>
-   <label class="row"><input type="checkbox" id="series" checked> Серія: кадри з інтервалом 30–150 с</label>
-   <div class="two">
-    <label class="f">Геолокація<select id="city"></select></label>
-    <label class="f">Радіус, км<input type="number" id="rad" min="0" max="50" step="0.5" value="3"></label>
-   </div>
-   <label class="f">Автор<input type="text" id="artist" placeholder="Не обов'язково"></label>
-   <label class="f">Опис<input type="text" id="desc" placeholder="Не обов'язково"></label>
-   <button type="button" class="ghost" id="regen">Згенерувати нові значення</button>
-  </div>
- </fieldset>
-</aside>
+.sw>span>button:focus-visible{outline-offset:4px}
+.sw>span>i{position:absolute;right:-8px;top:-8px;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;cursor:pointer}
+.sw>span>i::after{content:"";position:absolute;inset:-10px}
+.sw>span>i svg{width:14px;height:14px;stroke-width:2.4}
 
-<style>
-#work{display:grid;gap:16px}
-#drop{border:2px dashed var(--sky);border-radius:18px;background:var(--card);min-height:200px;display:grid;place-items:center;text-align:center;padding:24px;cursor:pointer}
-#drop.over{background:light-dark(#dff1fb,#163150);border-color:var(--acc)}
-#drop h2{font-size:clamp(24px,3.4vw,34px)}
-#drop p{margin:8px 0 0;color:var(--mut)}
+/* ---------- photo tab ---------- */
+#drop{display:grid;place-items:center;text-align:center;gap:8px;min-height:260px;padding:32px 20px;border:2px dashed var(--sf3);border-radius:20px;background:var(--sf);cursor:pointer;position:relative}
+#drop:hover,#drop.over{border-color:var(--acc)}
+#drop.over{background:var(--acc-soft)}
+#drop:has(input:focus-visible){outline:3px solid var(--acc);outline-offset:2px}
 #drop input{position:absolute;width:1px;height:1px;opacity:0}
+#drop .big{display:grid;justify-items:center;gap:10px}
+#drop .big .ic{width:56px;height:56px;border-radius:50%;background:var(--acc-soft);color:var(--acc-text);display:grid;place-items:center}
+#drop .big .ic svg{width:26px;height:26px}
+#drop h2{font-size:clamp(20px,3vw,26px)}
+#drop .big p{color:var(--mut);max-width:44ch}
+#drop .mini{display:none;align-items:center;gap:12px;font-weight:600}
+#drop .mini span{color:var(--mut);font-weight:400;font-size:14px}
+#drop.small{min-height:0;padding:12px 16px;border-width:1.5px;border-radius:14px;place-items:center start}
+#drop.small .big{display:none}
+#drop.small .mini{display:flex}
+.quick{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;background:var(--sf);border-radius:16px;padding:14px 16px}
+.quick .sw{flex:1 1 320px}
+.sum{display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--ink);text-decoration:none;font-size:14px;font-weight:550;padding:0 12px;border-radius:10px;background:var(--sf2)}
+.sum:hover{background:var(--sf3)}
+.sum svg{width:16px;height:16px;color:var(--mut)}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-#prog{flex:1 1 200px;font-size:14px;color:var(--mut)}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
-.it{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card);display:grid}
-.it .ph{aspect-ratio:3/4;background:light-dark(#e9f0f6,#0e1d31);display:grid;place-items:center;position:relative}
-.it img{width:100%;height:100%;object-fit:contain;display:block}
-.it .st{position:absolute;left:8px;top:8px;background:var(--bg);border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600}
-.it .st.ok{background:#1f9d55;color:#fff}.it .st.err{background:#d64545;color:#fff}
-.it .bd{padding:10px 12px 12px;display:grid;gap:6px}
-.it .nm{font-weight:600;font-size:15px;overflow-wrap:anywhere}
-.it dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 8px;font-size:13px}
-.it dt{color:var(--mut)}.it dd{margin:0;overflow-wrap:anywhere}
-.it .ac{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
-.it .ac button{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:14px}
-.it .ac button.s{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
-.it .ac button:disabled{opacity:.45;cursor:default}
-.it .cu{position:absolute;left:8px;bottom:8px;background:var(--ink);color:var(--bg);border-radius:99px;padding:3px 10px;font-size:13px;font-weight:600}
-.it .seg{border-radius:10px}
-.it .seg label{min-height:40px;font-size:14px;padding:0 6px}
-.it .seg.e3{grid-template-columns:repeat(3,1fr)}
-.it .seg input:focus-visible+span{outline:3px solid var(--acc);outline-offset:2px}
-.it details{border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
-.it summary{min-height:40px;display:flex;align-items:center;font-size:14px;font-weight:600;cursor:pointer}
-.it details>div{display:grid;gap:8px;padding:0 0 10px}
-.it textarea{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--ink);resize:vertical}
-.it .bria{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.it .bria button{min-height:40px;border-radius:10px;border:1px solid var(--acc);background:var(--bg);font-size:14px;font-weight:600;padding:6px 12px}
-.it .bria button:disabled{opacity:.45;cursor:default}
-.it .bria span{font-size:13px;color:var(--mut)}
-</style>
-<section id="work">
- <label id="drop"><input type="file" id="file" accept="image/*" multiple>
-  <div><h2>Перетягніть фото сюди</h2><p>або натисніть, щоб вибрати. Можна одразу кілька: JPG, PNG, HEIC (у Safari).</p></div>
- </label>
- <div class="bar">
-  <button class="btn" id="zip" disabled>Завантажити все (ZIP)</button>
-  <button class="ghost" id="clear" disabled>Очистити</button>
-  <button class="ghost" id="cutgo" hidden></button>
-  <span id="prog" aria-live="polite"></span>
- </div>
- <div id="grid"></div>
-</section>
-</main>
+.bar .meta{flex:1 1 220px;display:grid;font-size:14px}
+#count{font-weight:650;font-size:15px}
+#prog{color:var(--mut)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px}
+#privacy{font-size:13px}
 
-<style>
-#ed{position:fixed;inset:0;background:rgba(5,12,22,.82);display:none;z-index:10;padding:12px}
+/* ---------- photo cards ---------- */
+.it{background:var(--sf);border-radius:16px;display:grid;align-content:start}
+.it .ph{aspect-ratio:3/4;background:var(--sf2);border-radius:16px 16px 0 0;overflow:hidden;display:grid;place-items:center;position:relative}
+.it img{width:100%;height:100%;object-fit:contain;display:block}
+.it .chip{position:absolute;left:10px;border-radius:99px;padding:4px 10px;font-size:13px;font-weight:600;background:light-dark(rgba(255,255,255,.94),rgba(20,20,19,.88));box-shadow:0 1px 4px rgba(0,0,0,.16);color:var(--ink);display:flex;align-items:center;gap:6px;max-width:calc(100% - 20px)}
+.it .st{top:10px}
+.it .st:empty{display:none}
+.it .st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}
+.it .st.ok::before{background:light-dark(#2f9e5b,#5fcf8a)}
+.it .st.err{color:var(--err)}.it .st.err::before{background:var(--err)}
+.it .cu{bottom:10px}
+.it .bd{padding:12px 14px 14px;display:grid;gap:10px}
+.it .nm{font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+.it .seg label{min-height:44px;font-size:14px}
+.it .eg{background:none;padding:0;gap:6px}
+.it .eg label{background:var(--sf2);min-height:44px;font-size:14px}
+.it .nt{display:grid;gap:8px;background:var(--err-soft);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.4}
+.it .nt.warn{background:var(--sf2)}
+.it .nt>div{display:flex;flex-wrap:wrap;gap:8px}
+.it .nt .ghost{min-height:44px;padding:6px 12px;font-size:14px;background:var(--sf)}
+.it .ac{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:8px}
+.it .ac .btn,.it .ac .ghost{padding:10px 6px}
+.mw{position:relative}
+.menu{position:absolute;right:0;bottom:calc(100% + 6px);z-index:5;min-width:210px;background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:grid}
+.menu button{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;text-align:left;font-size:15px}
+.menu button:hover,.menu button:focus-visible{background:var(--sf2)}
+.it details{border-top:1px solid var(--line);margin:0 -14px;padding:0 14px}
+.it details:last-of-type{margin-bottom:-14px}
+.it summary{min-height:44px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;cursor:pointer;list-style:none;color:var(--mut)}
+.it summary::-webkit-details-marker{display:none}
+.it summary svg{width:16px;height:16px;transition:transform .15s}
+.it details[open] summary svg{transform:rotate(90deg)}
+.it details>div{display:grid;gap:10px;padding:0 0 14px}
+.it dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:13px}
+.it dt{color:var(--mut)}.it dd{margin:0;overflow-wrap:anywhere}
+.it .bria{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.it .bria span{font-size:13px;color:var(--mut)}
+
+/* ---------- settings / account ---------- */
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;align-items:start}
+.narrow{max-width:680px;width:100%}
+.bigbal{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.balrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.est{margin:0;padding:0;list-style:none;display:grid;gap:6px;font-size:15px}
+.est li{display:flex;gap:8px}
+.est .tot{font-weight:650;border-top:1px solid var(--line);padding-top:8px}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+
+/* ---------- guide ---------- */
+.guide{max-width:780px;width:100%;display:grid;gap:10px}
+.guide details{background:var(--sf);border-radius:14px}
+.guide summary{min-height:56px;display:flex;align-items:center;gap:12px;padding:8px 18px;font-weight:650;font-size:17px;cursor:pointer;list-style:none}
+.guide summary::-webkit-details-marker{display:none}
+.guide summary .n{width:28px;height:28px;border-radius:50%;background:var(--sf2);display:grid;place-items:center;font-size:14px;flex:none;color:var(--mut)}
+.guide summary svg{margin-left:auto;color:var(--mut);transition:transform .15s}
+.guide details[open] summary svg{transform:rotate(90deg)}
+.guide .gb{padding:2px 18px 20px 58px;display:grid;gap:12px}
+.guide ul,.guide ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.guide h4{margin:6px 0 0;font-size:15px}
+.guide .pr{background:var(--sf2);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+.guide .pr code{font:14px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere}
+.guide .pr .ghost{justify-self:start;min-height:44px;padding:6px 12px;font-size:14px;background:var(--sf)}
+.guide table{width:100%;border-collapse:collapse;font-size:14px}
+.guide th,.guide td{text-align:left;vertical-align:top;padding:10px 8px;border-bottom:1px solid var(--line)}
+.guide th{color:var(--mut);font-weight:600}
+.guide code{font:13px ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--sf2);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--mut)}
+@media (max-width:760px){
+ main{padding-top:16px}
+ .guide .gb{padding-left:18px}
+ .guide table,.guide thead,.guide tbody,.guide tr,.guide td{display:block}
+ .guide thead{display:none}
+ .guide tr{border-bottom:1px solid var(--line);padding:8px 0}
+ .guide td{border:0;padding:3px 0}
+ .guide td:first-child{font-weight:600}
+ .box{padding:16px}
+}
+
+/* ---------- mask editor ---------- */
+#ed{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;z-index:50;padding:12px}
 #ed.on{display:grid;place-items:center}
-#ed .box{background:var(--bg);border-radius:16px;width:min(1100px,100%);max-height:calc(100dvh - 24px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
-#ed .top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}
+#ed .ebox{background:var(--sf);border-radius:16px;width:min(1100px,100%);max-height:calc(100dvh - 24px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#ed .etop{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}
 #ed .tools{display:flex;flex-wrap:wrap;gap:6px}
-#ed .tools button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:6px 12px;font-size:14px}
-#ed .tools button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
-#ed .sz{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut);flex:1 1 160px}
-#ed .stage{position:relative;overflow:hidden;display:grid;place-items:center;background:repeating-conic-gradient(light-dark(#e6ecf2,#16263b) 0 25%,light-dark(#fff,#0f1d30) 0 50%) 0 0/24px 24px;min-height:300px}
-#ed canvas{max-width:100%;max-height:calc(100dvh - 190px);touch-action:none;display:block;cursor:crosshair}
-#ed .msg{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--bg);padding:6px 14px;border-radius:99px;font-size:14px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.2);pointer-events:none}
+#ed .tools button{display:inline-flex;align-items:center;gap:6px;min-height:44px;border-radius:10px;border:0;background:var(--sf2);padding:6px 12px;font-size:14px}
+#ed .tools button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);font-weight:600}
+#ed .tools svg{width:18px;height:18px}
+#ed .sz{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mut);flex:1 1 160px}
+#ed .stage{position:relative;overflow:hidden;display:grid;place-items:center;background:var(--sf3);min-height:300px}
+#ed canvas{max-width:100%;max-height:calc(100dvh - 210px);touch-action:none;display:block;cursor:crosshair}
+#ed .msg{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--sf);padding:6px 14px;border-radius:99px;font-size:14px;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.2);pointer-events:none;max-width:calc(100% - 24px)}
 #ed .msg:empty{display:none}
 #ed .bot{display:flex;flex-wrap:wrap;gap:8px;padding:12px;border-top:1px solid var(--line);align-items:center}
 #ed .bot .sp{flex:1}
 #ed .hint{flex:1 1 100%}
 </style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
+ <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
+ <symbol id="i-acc" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 6V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1"/><circle cx="16.5" cy="14.5" r="1.2"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 2h13v-4"/><path d="M8 7h7M8 11h5"/></symbol>
+ <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/></symbol>
+ <symbol id="i-brush" viewBox="0 0 24 24"><path d="M14 4l6 6-8.5 8.5a3 3 0 0 1-2 .9L6 19.5l.1-3.4a3 3 0 0 1 .9-2.1z"/><path d="M12 6l6 6"/></symbol>
+ <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+ <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></symbol>
+ <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+ <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+ <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+ <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+ <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></symbol>
+ <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3M14 9l2 2"/></symbol>
+ <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="M8.5 8.5 20 18M8.5 15.5 20 6"/></symbol>
+</svg>
+
+<header class="top"><div>
+ <span class="brand">Фото для Vinted</span>
+ <nav role="tablist" aria-label="Розділи">
+  <a role="tab" id="t-photo" href="#photo" aria-controls="p-photo" aria-selected="true"><svg class="i" aria-hidden="true"><use href="#i-photo"/></svg><span>Фото</span></a>
+  <a role="tab" id="t-settings" href="#settings" aria-controls="p-settings" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-set"/></svg><span>Налаштування</span></a>
+  <a role="tab" id="t-account" href="#account" aria-controls="p-account" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-acc"/></svg><span>Акаунт</span></a>
+  <a role="tab" id="t-guide" href="#guide" aria-controls="p-guide" aria-selected="false" tabindex="-1"><svg class="i" aria-hidden="true"><use href="#i-book"/></svg><span>Інструкція</span></a>
+ </nav>
+ <a class="hbal" id="hbal" href="#account" data-s="add"><svg class="i" aria-hidden="true"><use href="#i-key"/></svg><span>Додати ключ</span></a>
+</div></header>
+
+<main>
+<!-- ================= ФОТО ================= -->
+<section role="tabpanel" id="p-photo" aria-labelledby="t-photo">
+ <h2 class="sr">Фото</h2>
+ <label id="drop"><input type="file" id="file" accept="image/*" multiple>
+  <div class="big"><span class="ic"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg></span><h2>Перетягніть фото сюди</h2><p>або натисніть, щоб вибрати. Можна одразу кілька: JPG, PNG, HEIC (у Safari).</p></div>
+  <div class="mini"><svg class="i" aria-hidden="true"><use href="#i-up"/></svg>Додати фото <span>або перетягніть сюди</span></div>
+ </label>
+ <div class="quick">
+  <div class="sw" id="qsw" role="group" aria-label="Фон: швидкий вибір"></div>
+  <a class="sum" href="#settings" id="sum" title="Відкрити налаштування"></a>
+ </div>
+ <p class="hint" id="privacy"></p>
+ <div class="bar" id="bar" hidden>
+  <div class="meta"><span id="count"></span><span id="prog" aria-live="polite"></span></div>
+  <button class="ghost" id="cutgo" hidden></button>
+  <button class="ghost" id="clear" disabled><svg class="i" aria-hidden="true"><use href="#i-trash"/></svg>Очистити</button>
+  <button class="btn" id="zip" disabled><svg class="i" aria-hidden="true"><use href="#i-down"/></svg>Завантажити все (ZIP)</button>
+ </div>
+ <div id="grid"></div>
+</section>
+
+<!-- ================= НАЛАШТУВАННЯ ================= -->
+<section role="tabpanel" id="p-settings" aria-labelledby="t-settings" hidden>
+ <div class="ph2"><h2>Налаштування</h2><p>Зберігаються в цьому браузері. Зміни одразу застосовуються до всіх фото й не надсилають їх повторно.</p></div>
+ <div class="cols">
+  <div class="box">
+   <h3>Фон</h3>
+   <div class="seg" role="radiogroup" aria-label="Де вирізати фон">
+    <label><input type="radio" name="bm" value="cloud" checked> Хмара</label>
+    <label><input type="radio" name="bm" value="local"> Локально</label>
+   </div>
+   <p class="hint" id="bmhint"></p>
+   <label class="row"><input type="checkbox" id="rmbg" checked> Прибирати фон автоматично</label>
+   <p class="sub">Колір</p>
+   <div class="sw" id="sw" role="group" aria-label="Колір фону"></div>
+   <p class="sub">Картинка</p>
+   <div class="sw" id="tx" role="group" aria-label="Фон-картинка"></div>
+   <label class="row"><input type="checkbox" id="shadow" checked> Легка тінь під річчю</label>
+   <label class="f"><span>Відступ від країв: <b id="padv">8%</b></span><input type="range" id="pad" min="2" max="20" value="8"></label>
+   <p class="hint">Якщо фон вирізало неточно, натисніть «Підправити» на фото: там можна виділити річ кліком або підтерти пензлем.</p>
+  </div>
+  <div class="box">
+   <h3>Формат</h3>
+   <label class="f">Кадр
+    <select id="ratio">
+     <option value="3:4">3:4 вертикальний, 1200×1600 (рекомендовано)</option>
+     <option value="4:5">4:5 вертикальний, 1280×1600</option>
+     <option value="1:1">1:1 квадрат, 1600×1600</option>
+     <option value="0">Як в оригіналі, довша сторона 1600</option>
+    </select></label>
+   <label class="f"><span>Якість JPG: <b id="qv">90</b></span><input type="range" id="q" min="70" max="100" value="90"></label>
+   <label class="row"><input type="checkbox" id="ren" checked> Назви файлів як з iPhone (IMG_1234.JPG)</label>
+  </div>
+  <div class="box">
+   <h3>Метадані</h3>
+   <div class="seg" role="radiogroup" aria-label="Метадані">
+    <label><input type="radio" name="mm" value="gen" checked> Згенерувати</label>
+    <label><input type="radio" name="mm" value="strip"> Стерти все</label>
+   </div>
+   <p class="hint">Радимо «Стерти все». Згенеровані значення вигадані: не використовуйте їх, щоб ввести покупців в оману щодо того, де річ чи звідки її надсилають. <a href="#guide" data-g="7">Докладніше</a></p>
+   <div id="genbox" style="display:grid;gap:14px">
+    <label class="f">Пристрій<select id="dev"></select></label>
+    <div class="two">
+     <label class="f">Дата від<input type="date" id="d1"></label>
+     <label class="f">Дата до<input type="date" id="d2"></label>
+    </div>
+    <label class="row"><input type="checkbox" id="series" checked> Серія: кадри з інтервалом 30–150 с</label>
+    <div class="two">
+     <label class="f">Геолокація<select id="city"></select></label>
+     <label class="f">Радіус, км<input type="number" id="rad" min="0" max="50" step="0.5" value="3"></label>
+    </div>
+    <label class="f">Автор<input type="text" id="artist" placeholder="Не обов'язково"></label>
+    <label class="f">Опис<input type="text" id="desc" placeholder="Не обов'язково"></label>
+    <button type="button" class="ghost" id="regen"><svg class="i" aria-hidden="true"><use href="#i-redo"/></svg>Згенерувати нові значення</button>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= АКАУНТ ================= -->
+<section role="tabpanel" id="p-account" aria-labelledby="t-account" hidden>
+ <div class="ph2 narrow"><h2>Акаунт fal.ai</h2><p>fal.ai вирізає фон у режимі «Хмара». Платите ви самі, зі свого балансу fal.ai.</p></div>
+ <p class="hint narrow" id="acmode"></p>
+ <div class="box narrow" id="balbox" hidden>
+  <div class="balrow">
+   <div><p class="sub">Баланс</p><p class="bigbal" id="balv" aria-live="polite">—</p></div>
+   <div class="acts">
+    <button type="button" class="ghost ib" id="balr" aria-label="Оновити баланс" title="Оновити баланс"><svg class="i" aria-hidden="true"><use href="#i-redo"/></svg></button>
+    <a class="ghost" href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer">Поповнити на fal.ai<svg class="i" aria-hidden="true"><use href="#i-ext"/></svg></a>
+   </div>
+  </div>
+  <p class="hint" id="balx"></p>
+ </div>
+ <div class="box narrow" id="est" hidden>
+  <h3>Витрати з цим ключем у цьому браузері</h3>
+  <ul class="est"><li id="estb"></li><li id="estr"></li><li class="tot" id="estt" hidden></li></ul>
+  <p class="hint">Це оцінка: сторінка рахує свої запити й множить на ціну моделі. Ціни орієнтовні, точні — на <a href="https://fal.ai/pricing" target="_blank" rel="noopener noreferrer">fal.ai/pricing</a>. Точні витрати — на <a href="https://fal.ai/dashboard/billing" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/billing</a>.</p>
+ </div>
+ <div class="box narrow" id="falbox">
+  <h3 id="keyh">Ключ fal.ai</h3>
+  <form id="falform" class="two" style="grid-template-columns:1fr;gap:12px" autocomplete="off">
+   <label class="f">API-ключ<input type="password" id="falkey" autocomplete="off" spellcheck="false" autocapitalize="off" data-lpignore="true" data-1p-ignore placeholder="Вставте ключ з fal.ai"></label>
+   <div class="acts"><button type="submit" class="btn" id="falsave">Зберегти ключ</button><button type="button" class="ghost" id="faldel">Видалити ключ</button></div>
+  </form>
+  <p class="hint" id="falst" aria-live="polite"></p>
+  <p class="hint">Ключ зберігається лише в цьому браузері й надсилається тільки на fal.ai. Створити ключ: <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/keys</a>. Які дозволи дати — в <a href="#guide" data-g="2">інструкції</a>.</p>
+ </div>
+</section>
+
+<!-- ================= ІНСТРУКЦІЯ ================= -->
+<section role="tabpanel" id="p-guide" aria-labelledby="t-guide" hidden>
+ <div class="ph2"><h2>Інструкція</h2><p>Коротко про все, що вміє сторінка.</p></div>
+ <div class="guide">
+  <details open data-n="1"><summary><span class="n">1</span>Швидкий старт<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <ol>
+    <li>Відкрийте <a href="#account">«Акаунт»</a> і вставте ключ fal.ai. Без ключа можна працювати локально: «Налаштування» → «Фон» → «Локально».</li>
+    <li>На вкладці «Фото» перетягніть фото в рамку або натисніть на неї й виберіть файли.</li>
+    <li>Виберіть фон. Фон вирізається сам. Якщо щось не так, натисніть «Підправити» на картці.</li>
+    <li>Натисніть «Завантажити все (ZIP)». Або «Зберегти» на окремій картці.</li>
+   </ol>
+  </div></details>
+
+  <details data-n="2"><summary><span class="n">2</span>Ключ fal.ai<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <p>Ключ потрібен лише для режиму «Хмара». З ним сторінка платить за вирізання з вашого балансу fal.ai.</p>
+   <h4>Як створити</h4>
+   <ol>
+    <li>Увійдіть на <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/keys</a> і натисніть «Create Key». Дайте ключу зрозумілу назву.</li>
+    <li>Дозволи: виберіть пресет <code>API</code>. Він дозволяє запускати моделі, і цього досить для вирізання. Не беріть <code>FULL</code> чи старі ключі <code>ADMIN</code>: вони дають повний доступ до акаунта.</li>
+    <li>Баланс: з ключем <code>API</code> сторінка баланс не бачить і показує лише оцінку витрат. Щоб бачити баланс, ключу потрібен ще дозвіл на читання білінгу (<code>billing:usage:read</code>). Він лише читає, нічого не змінює.</li>
+    <li>На вкладці «Allowed models» додайте тільки <code>fal-ai/birefnet/v2</code> і <code>bria/rmbg-3</code>. Тоді ключ не запустить жодну іншу модель. Змінити цей список після створення не можна.</li>
+    <li>Задайте строк дії: fal дозволяє від 1 години до 1 року. Наприклад, 3 місяці. Потім створіть новий ключ.</li>
+    <li>Скопіюйте ключ одразу: fal показує його лише раз. Вставте на вкладці <a href="#account">«Акаунт»</a> і натисніть «Зберегти ключ».</li>
+   </ol>
+   <h4>Як убезпечити гроші</h4>
+   <ul>
+    <li>fal працює з передоплатою. Тримайте на балансі невелику суму, наприклад на місяць роботи.</li>
+    <li>Якщо в налаштуваннях оплати fal.ai увімкнене автопоповнення, вимкніть його. Тоді чужий запит не зможе витратити більше, ніж лежить на балансі.</li>
+    <li>Нікому не передавайте ключ і не вставляйте його на інших сайтах. Хто має ключ, той витрачає ваші гроші.</li>
+   </ul>
+   <h4>Як видалити</h4>
+   <ul>
+    <li>«Видалити ключ» на вкладці «Акаунт» стирає ключ і лічильник витрат з цього браузера. На fal.ai ключ при цьому ще діє.</li>
+    <li>Щоб ключ перестав працювати зовсім, видаліть (відкличте) його на <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/keys</a>. Зробіть це одразу, якщо ключ міг потрапити до чужих рук.</li>
+   </ul>
+  </div></details>
+
+  <details data-n="3"><summary><span class="n">3</span>Вирізання фону<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <p>Є три способи. Ціни орієнтовні, точні — на <a href="https://fal.ai/pricing" target="_blank" rel="noopener noreferrer">fal.ai/pricing</a> і на сторінках моделей.</p>
+   <h4>Birefnet — основний</h4>
+   <p>Режим «Хмара», працює за замовчуванням. Кожне нове фото саме йде в чергу й вирізається на серверах fal.ai. Коштує приблизно до $0.008 за фото. Вдруге те саме фото сама сторінка не надсилає: лише коли ви натиснете «Повторити».</p>
+   <h4>Bria — з підказкою</h4>
+   <p>Тільки в режимі «Хмара» і тільки за вашою кнопкою: на картці відкрийте «Bria: вирізати з підказкою». Коштує приблизно $0.018 за фото. Підказка англійською каже, що лишити, а що прибрати. Добре, коли треба прибрати конкретну річ: вішак, руку, коробку, манекен. Пікселі речі лишаються оригінальні, змінюється лише фон.</p>
+   <p>Коли на фото є обидва результати, на картці з’явиться перемикач «Birefnet / Bria». Перемикання безкоштовне: нового запиту немає.</p>
+   <h4>Локально (ISNet)</h4>
+   <p>«Налаштування» → «Фон» → «Локально». Безкоштовно, працює на вашому пристрої, фото нікуди не йдуть. Перший запуск завантажує близько 45 МБ. Точність нижча, на слабкому телефоні повільно.</p>
+   <h4>Що коли брати</h4>
+   <ul>
+    <li>Звичайні фото речей: Birefnet.</li>
+    <li>Birefnet лишив вішак, руку чи меблі: Bria з підказкою, або «Підправити».</li>
+    <li>Немає ключа, хочеться безкоштовно або фото не мають залишати пристрій: локально.</li>
+   </ul>
+   <h4>Готові підказки для Bria</h4>
+   <div class="pr"><code>Keep only the garment. Remove the hanger, mirror, frame and furniture.</code><p class="note">Лишити тільки одяг. Прибрати вішак, дзеркало, раму й меблі. Стоїть на картках за замовчуванням.</p><button type="button" class="ghost" data-copy><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Копіювати</button></div>
+   <div class="pr"><code>Only the pair of shoes, without the shoe box.</code><p class="note">Лишити пару взуття, прибрати коробку.</p><button type="button" class="ghost" data-copy><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Копіювати</button></div>
+   <div class="pr"><code>The bag with its strap, without the hand holding it.</code><p class="note">Лишити сумку разом з ремінцем, прибрати руку, яка її тримає.</p><button type="button" class="ghost" data-copy><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Копіювати</button></div>
+   <div class="pr"><code>Only the dress, without the mannequin and its stand.</code><p class="note">Лишити сукню, прибрати манекен і підставку.</p><button type="button" class="ghost" data-copy><svg class="i" aria-hidden="true"><use href="#i-copy"/></svg>Копіювати</button></div>
+  </div></details>
+
+  <details data-n="4"><summary><span class="n">4</span>«Підправити»<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <p>Кнопка на картці відкриває редактор маски. Усе в ньому працює на вашому пристрої і безкоштовне.</p>
+   <ul>
+    <li><b>«Клік: річ»</b> — натисніть на річ, і виділиться саме вона. Можна натиснути на кілька частин.</li>
+    <li><b>«Клік: прибрати»</b> — натисніть на зайве (вішак, раму), щоб викинути його з виділення.</li>
+    <li>Для виділення кліком перший раз завантажується модель, близько 115 МБ. Це може зайняти до хвилини.</li>
+    <li><b>«Пензлик: стерти»</b> і <b>«Пензлик: повернути»</b> — проведіть по фото. Розмір пензлика — повзунком «Пензлик».</li>
+    <li><b>«Скасувати крок»</b> або Ctrl+Z — крок назад (до 20 кроків).</li>
+    <li><b>«Автоматична маска»</b> — повертає маску, яку зробило автоматичне вирізання.</li>
+    <li><b>«Готово»</b> зберігає маску, і картка перемикається на «Вирізати». <b>«Закрити без змін»</b> або Esc — вихід без змін.</li>
+   </ul>
+  </div></details>
+
+  <details data-n="5"><summary><span class="n">5</span>Крупні плани й бирки<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <p>Після вирізання сторінка дивиться, чи річ упирається в краї кадру. Якщо річ займає хоча б чверть двох країв, це крупний план. На картці з’являється мітка «Крупний план».</p>
+   <p>Такі фото лишаються як є: з оригінальним фоном, лише обрізані під формат. Це фото тканини, бирки, деталі. Якщо вирізати їм фон, річ виглядає обрізаною.</p>
+   <p>Бирку сторінка окремо не розпізнає. Вона спрацьовує тому, що фото бирки зазвичай зняте впритул.</p>
+   <ul>
+    <li>Хочете все ж вирізати? Виберіть «Вирізати» на картці. Вирізаний результат уже є, нового запиту й оплати не буде.</li>
+    <li>У режимі «Хмара» крупний план визначається вже після вирізання, тож за це фото вже заплачено.</li>
+    <li>Будь-яке інше фото так само можна лишити як є: «Лишити як є» на картці. Якщо фото ще в черзі, воно не піде на fal.ai.</li>
+   </ul>
+  </div></details>
+
+  <details data-n="6"><summary><span class="n">6</span>Фон, тінь, відступ, формат, назви, ZIP<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <ul>
+    <li><b>Фон</b> — колір, свій колір («+» біля кольорів) або картинка. Свою картинку додайте через «+» у «Налаштуваннях» → «Фон» → «Картинка». Прибрати — хрестик на ній.</li>
+    <li><b>Тінь</b> — легка тінь під річчю.</li>
+    <li><b>Відступ</b> — поле від речі до країв кадру, від 2 до 20%.</li>
+    <li>Фон, тінь і відступ діють лише на вирізані фото. Фото «Лишити як є» зберігають свій фон і лише обрізаються під формат.</li>
+    <li><b>Кадр</b> — 3:4 (1200×1600), 4:5 (1280×1600), 1:1 (1600×1600) або як в оригіналі (довша сторона 1600).</li>
+    <li><b>Якість JPG</b> — від 70 до 100. Більше — чіткіше й важчий файл.</li>
+    <li><b>Назви файлів</b> — як з iPhone (IMG_1234.JPG, номери йдуть підряд) або назва оригіналу з .jpg.</li>
+    <li><b>ZIP</b> — «Завантажити все (ZIP)» збирає всі готові фото в один архів vinted-foto-дата.zip.</li>
+    <li>Зміна цих налаштувань нічого не надсилає на fal.ai. Фото перемальовуються у вашому браузері.</li>
+   </ul>
+  </div></details>
+
+  <details data-n="7"><summary><span class="n">7</span>Метадані<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <p>Метадані (EXIF) — це прихований текст у файлі фото: камера, дата зйомки, іноді GPS-координати.</p>
+   <p>Метадані оригіналу сторінка ніколи не переносить у готовий файл. Далі є два режими.</p>
+   <ul>
+    <li><b>«Стерти все»</b> — у файлі немає жодних метаданих. Радимо саме цей режим.</li>
+    <li><b>«Згенерувати»</b> — у файл записуються вигадані дані: модель iPhone, дата з вибраного проміжку, за бажанням місце біля вибраного міста, автор і опис.</li>
+   </ul>
+   <p>Згенеровані значення не справжні. Не використовуйте їх, щоб ввести покупців в оману: де лежить річ чи звідки ви її надсилаєте.</p>
+  </div></details>
+
+  <details data-n="8"><summary><span class="n">8</span>Приватність<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <ul>
+    <li>У режимі «Хмара» фото йде на fal.ai, коли його треба вирізати: одразу після додавання, після кнопки «Повторити», «Вирізати фон: … фото» або «Вирізати через Bria».</li>
+    <li>Надсилається копія JPEG, до 2000 пікселів по довшій стороні, без метаданих.</li>
+    <li>Не надсилаються: фото в режимі «Локально», фото «Лишити як є», поки вони ще в черзі, і всі фото, коли вимкнено «Прибирати фон автоматично».</li>
+    <li>Кадр, фон, тінь, метадані й «Підправити» працюють лише у вашому браузері.</li>
+    <li>Ключ fal.ai і лічильник витрат зберігаються в localStorage цього браузера. Ключ іде тільки на fal.ai.</li>
+    <li>Налаштування — теж у localStorage. Свої фон-картинки — в IndexedDB цього браузера, нікуди не надсилаються.</li>
+   </ul>
+  </div></details>
+
+  <details data-n="9"><summary><span class="n">9</span>Як знімати, щоб вирізало краще<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <ul>
+    <li>Рівне м’яке світло, без різких тіней. Найкраще — біля вікна вдень.</li>
+    <li>Фон контрастний до речі: темна річ на світлому, світла на темному.</li>
+    <li>Уся річ у кадрі, з невеликим полем по краях.</li>
+    <li>Без вішака й без дзеркала. Краще покласти річ рівно або вдягнути на манекен.</li>
+    <li>Протріть об’єктив камери.</li>
+   </ul>
+  </div></details>
+
+  <details data-n="10"><summary><span class="n">10</span>Помилки<svg class="i" aria-hidden="true"><use href="#i-chev"/></svg></summary><div class="gb">
+   <table>
+    <thead><tr><th>Повідомлення</th><th>Що означає</th><th>Що робити</th></tr></thead>
+    <tbody>
+     <tr><td>Потрібен ключ fal.ai</td><td>Режим «Хмара», а ключа немає.</td><td>Збережіть ключ на вкладці «Акаунт» або перейдіть на «Локально».</td></tr>
+     <tr><td>Ключ fal.ai недійсний</td><td>fal.ai не прийняв ключ (видалений, з помилкою, прострочений).</td><td>Створіть новий ключ і збережіть його.</td></tr>
+     <tr><td>Баланс fal.ai вичерпано або досягнуто ліміту витрат</td><td>На балансі fal.ai не вистачає грошей.</td><td>Поповніть баланс і натисніть «Вирізати фон: … фото».</td></tr>
+     <tr><td>Ключ не має доступу до моделі …</td><td>Модель не в списку «Allowed models» ключа або бракує дозволу.</td><td>Створіть ключ з пресетом API і обома моделями.</td></tr>
+     <tr><td>Хмарне вирізання зупинено</td><td>Після помилки ключа чи балансу черга стала, щоб не витрачати гроші.</td><td>Виправте причину й натисніть «Вирізати фон: … фото».</td></tr>
+     <tr><td>fal.ai не відповів за 3 хвилини</td><td>Сервер перевантажений або повільний інтернет.</td><td>«Повторити» на картці.</td></tr>
+     <tr><td>Немає зв’язку з fal.ai, або браузер заблокував запит</td><td>Немає інтернету або запит блокує розширення браузера.</td><td>Перевірте інтернет, вимкніть блокувальник для цієї сторінки.</td></tr>
+     <tr><td>Забагато одночасних запитів до fal.ai</td><td>fal.ai тимчасово обмежив запити.</td><td>Зачекайте хвилину й «Повторити».</td></tr>
+     <tr><td>Фото завелике для fal.ai</td><td>fal.ai не прийняв розмір запиту.</td><td>Вирізайте це фото локально.</td></tr>
+     <tr><td>fal.ai не прийняв фото</td><td>fal.ai вважає фото пошкодженим чи непридатним.</td><td>Перезніміть або вирізайте локально.</td></tr>
+     <tr><td>fal.ai не знайшов річ на фото: маска порожня</td><td>Модель не побачила річ.</td><td>«Підправити» й виділіть річ кліком.</td></tr>
+     <tr><td>fal.ai повернув відповідь без зображення / Не вдалося прочитати результат</td><td>Збій на боці fal.ai або в мережі.</td><td>«Повторити».</td></tr>
+     <tr><td>Помилка fal.ai (код)</td><td>Інша помилка сервера.</td><td>«Повторити». Якщо не минає — пізніше.</td></tr>
+     <tr><td>Не вдалося відкрити</td><td>Браузер не зміг прочитати файл (часто HEIC поза Safari).</td><td>Збережіть фото як JPG і додайте знову.</td></tr>
+     <tr><td>Не вдалося завантажити модель</td><td>Локальна модель не завантажилась.</td><td>Перевірте інтернет і оновіть сторінку.</td></tr>
+     <tr><td>Фон не прибрано</td><td>Статус фото, якому не вдалося вирізати фон. Причина — у тексті на картці.</td><td>Дійте за повідомленням на картці.</td></tr>
+     <tr><td>Баланс: недоступний</td><td>Ключ не має дозволу читати баланс або немає зв’язку.</td><td>Це не заважає вирізанню. Баланс дивіться на fal.ai.</td></tr>
+     <tr><td>Вставте ключ без пробілів</td><td>У ключі є пробіл або поле порожнє.</td><td>Скопіюйте ключ ще раз, повністю.</td></tr>
+     <tr><td>Браузер не дозволив зберегти ключ</td><td>Приватний режим чи заборона сховища.</td><td>Відкрийте сторінку у звичайному вікні.</td></tr>
+     <tr><td>Хмарної маски для цього фото ще немає</td><td>У редакторі натиснули «Автоматична маска», а фото ще не вирізане.</td><td>Закрийте редактор і запустіть вирізання на картці.</td></tr>
+     <tr><td>Виділення кліком недоступне / Помилка виділення</td><td>Модель виділення не завантажилась або не спрацювала.</td><td>Користуйтеся пензликом або спробуйте пізніше.</td></tr>
+    </tbody>
+   </table>
+  </div></details>
+ </div>
+</section>
+</main>
+
 <div id="ed" role="dialog" aria-modal="true" aria-label="Редагування маски">
- <div class="box">
-  <div class="top">
+ <div class="ebox">
+  <div class="etop">
    <div class="tools" role="group" aria-label="Інструмент">
-    <button data-t="add" aria-pressed="true">＋ Клік: річ</button>
-    <button data-t="sub" aria-pressed="false">− Клік: прибрати</button>
-    <button data-t="erase" aria-pressed="false">Пензлик: стерти</button>
-    <button data-t="restore" aria-pressed="false">Пензлик: повернути</button>
+    <button data-t="add" aria-pressed="true"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>Клік: річ</button>
+    <button data-t="sub" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-minus"/></svg>Клік: прибрати</button>
+    <button data-t="erase" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-brush"/></svg>Пензлик: стерти</button>
+    <button data-t="restore" aria-pressed="false"><svg class="i" aria-hidden="true"><use href="#i-brush"/></svg>Пензлик: повернути</button>
    </div>
    <label class="sz">Пензлик<input type="range" id="bs" min="5" max="150" value="40"></label>
   </div>
   <div class="stage"><canvas id="ec"></canvas><div class="msg" id="emsg"></div></div>
   <div class="bot">
-   <p class="hint" id="ehint">Натисніть на річ: виділиться тільки вона. Зайве (вішак, раму) прибирайте режимом «− Клік: прибрати».</p>
+   <p class="hint" id="ehint">Натисніть на річ: виділиться тільки вона. Зайве (вішак, раму) прибирайте режимом «Клік: прибрати».</p>
    <button class="ghost" id="eundo">Скасувати крок</button>
    <button class="ghost" id="eauto">Автоматична маска</button>
    <span class="sp"></span>
@@ -253,6 +583,29 @@ const ymd=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const prog=t=>{$('#prog').textContent=t};
 const mkCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const icon=(n,c)=>`<svg class="i"${c?` style="${c}"`:''} aria-hidden="true"><use href="#i-${n}"/></svg>`;
+
+// ---------- tabs (hash routes; switching only shows/hides panels: no photo, queue or request is touched) ----------
+const TABS=['photo','settings','account','guide'],scrollPos={};let curTab='';
+function route(){
+ const h=location.hash.slice(1),t=TABS.includes(h)?h:'photo';
+ if(t===curTab)return;
+ if(curTab)scrollPos[curTab]=scrollY;
+ for(const k of TABS){const on=k===t,tb=$('#t-'+k);tb.setAttribute('aria-selected',on);tb.tabIndex=on?0:-1;$('#p-'+k).hidden=!on}
+ const first=!curTab;curTab=t;
+ if(!first)scrollTo(0,scrollPos[t]||0);
+ if(t==='account')renderEst();
+}
+addEventListener('hashchange',route);
+$('[role=tablist]').addEventListener('keydown',e=>{
+ const tabs=[...document.querySelectorAll('[role=tab]')],i=tabs.indexOf(document.activeElement);if(i<0)return;
+ let j=null;
+ if(e.key==='ArrowRight'||e.key==='ArrowDown')j=(i+1)%tabs.length;else if(e.key==='ArrowLeft'||e.key==='ArrowUp')j=(i-1+tabs.length)%tabs.length;else if(e.key==='Home')j=0;else if(e.key==='End')j=tabs.length-1;
+ else if(e.key===' '){e.preventDefault();tabs[i].click();return}
+ if(j==null)return;e.preventDefault();tabs[j].focus();tabs[j].click();
+});
+// links into the guide open the matching section
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-g]');if(!a)return;const d=document.querySelector(`.guide details[data-n="${a.dataset.g}"]`);if(d){d.open=true;setTimeout(()=>d.scrollIntoView({block:'start'}),0)}});
 
 // ---------- settings ----------
 const S={bgMode:'cloud',bg:'#ffffff',bgImg:'',rmbg:true,shadow:true,pad:8,ratio:'3:4',q:90,ren:true,mm:'gen',dev:'rand',d1:'',d2:'',series:true,city:'berlin',rad:3,artist:'',desc:''};
@@ -269,9 +622,14 @@ if(S.bgMode!=='local')S.bgMode='cloud';
 document.querySelector(`input[name=bm][value=${S.bgMode}]`).checked=true;
 const cloud=()=>S.bgMode==='cloud';
 const syncUi=()=>{$('#padv').textContent=S.pad+'%';$('#qv').textContent=S.q;$('#genbox').style.display=S.mm==='gen'?'grid':'none';
- $('#falbox').hidden=!cloud();
- $('#bmhint').textContent=cloud()?'Фон вирізає модель BiRefNet v2 на серверах fal.ai. Це платно й потребує ключа fal.ai.':'Фон вирізає модель у вашому браузері, безкоштовно. Перший запуск завантажує близько 45 МБ.';
- $('#privacy').textContent=cloud()&&S.rmbg?'Для вирізання фону кожне фото надсилається на fal.ai у вигляді JPEG без метаданих. Кадр, фон і метадані обробляються у вашому браузері.':'Усе обробляється у вашому браузері, фото нікуди не надсилаються.'};
+ $('#bmhint').textContent=cloud()?'Фон вирізає модель Birefnet v2 на серверах fal.ai. Це платно й потребує ключа fal.ai.':'Фон вирізає модель у вашому браузері, безкоштовно. Перший запуск завантажує близько 45 МБ.';
+ $('#privacy').textContent=cloud()&&S.rmbg?'Для вирізання фону кожне фото надсилається на fal.ai у вигляді JPEG без метаданих. Кадр, фон і метадані обробляються у вашому браузері.':'Усе обробляється у вашому браузері, фото нікуди не надсилаються.';
+ $('#acmode').textContent=cloud()?'':'Зараз увімкнено локальне вирізання: ключ не потрібен, фото нікуди не надсилаються.';
+ const parts=[!S.rmbg?'Без вирізання':cloud()?'Хмара':'Локально',S.ratio==='0'?'як в оригіналі':S.ratio];
+ if(S.rmbg&&S.shadow)parts.push('тінь');
+ parts.push(S.mm==='gen'?'метадані: згенеровані':'метадані: стерто');
+ $('#sum').innerHTML=esc(parts.join(' · '))+icon('chev');
+};
 syncUi();
 
 // ---------- background images (presets + IndexedDB) ----------
@@ -284,12 +642,20 @@ const dbDel=id=>new Promise(r=>{if(!idb)return r();const t=idb.transaction('bgs'
 async function addBg(id,name,blob,custom){
  try{const img=await createImageBitmap(blob);BG[id]={name,img,url:URL.createObjectURL(blob),custom}}catch(e){}
 }
+// One state (S.bg / S.bgImg), drawn into both pickers: the quick one on «Фото» and the full one in «Налаштування».
+function colHtml(){
+ const colSel=!S.bgImg,own=colSel&&!COLORS.includes(S.bg);
+ return COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="Колір ${c}" aria-pressed="${colSel&&c===S.bg}"></button>`).join('')+
+ `<label title="Свій колір" class="${own?'on':''}" style="${own?'background:'+S.bg:''}">${own?'':icon('plus')}<input type="color" class="cc" value="${S.bg}" aria-label="Свій колір"></label>`;
+}
+function imgHtml(full){
+ return Object.entries(BG).map(([id,b])=>`<span style="background-image:url('${b.url}')"><button type="button" data-b="${esc(id)}" aria-label="Фон ${esc(b.name)}" aria-pressed="${S.bgImg===id}" title="${esc(b.name)}"></button>${full&&b.custom?`<i data-del="${esc(id)}" title="Видалити" role="button" tabindex="0" aria-label="Видалити фон ${esc(b.name)}">${icon('x')}</i>`:''}</span>`).join('')+
+ (full?`<label title="Завантажити свій фон">${icon('plus')}<input type="file" class="bgf" accept="image/*" multiple aria-label="Завантажити свій фон"></label>`:'');
+}
 function drawSw(){
- const colSel=!S.bgImg;
- $('#sw').innerHTML=COLORS.map(c=>`<button type="button" data-c="${c}" style="background:${c}" aria-label="Колір ${c}" aria-pressed="${colSel&&c===S.bg}"></button>`).join('')+
- `<label title="Свій колір" style="${colSel&&!COLORS.includes(S.bg)?'background:'+S.bg+';border-style:solid;outline:3px solid var(--acc);outline-offset:2px':''}">+<input type="color" id="cc" value="${S.bg}" aria-label="Свій колір"></label>`;
- $('#tx').innerHTML=Object.entries(BG).map(([id,b])=>`<span aria-pressed="${S.bgImg===id}" style="background-image:url('${b.url}')"><button type="button" data-b="${esc(id)}" aria-label="Фон ${esc(b.name)}" title="${esc(b.name)}"></button>${b.custom?`<i data-del="${esc(id)}" title="Видалити" role="button" aria-label="Видалити фон">×</i>`:''}</span>`).join('')+
- `<label title="Завантажити свій фон">+<input type="file" id="bgf" accept="image/*" multiple aria-label="Завантажити свій фон"></label>`;
+ $('#sw').innerHTML=colHtml();
+ $('#tx').innerHTML=imgHtml(true);
+ $('#qsw').innerHTML=colHtml()+imgHtml(false);
 }
 (async()=>{
  for(const p of PRESET_BGS){try{const r=await fetch(p.url);if(r.ok)await addBg(p.id,p.name,await r.blob(),false)}catch(e){}}
@@ -299,20 +665,23 @@ function drawSw(){
  drawSw();renderAll();
 })();
 drawSw();
-$('#sw').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;S.bg=b.dataset.c;S.bgImg='';drawSw();save();renderAll()});
-$('#sw').addEventListener('input',e=>{if(e.target.id==='cc'){S.bg=e.target.value;S.bgImg='';save();schedule()}});
-$('#sw').addEventListener('change',e=>{if(e.target.id==='cc')drawSw()});
-$('#tx').addEventListener('click',async e=>{
- const d=e.target.closest('[data-del]');
- if(d){const id=d.dataset.del;e.preventDefault();await dbDel(id);if(BG[id])URL.revokeObjectURL(BG[id].url);delete BG[id];if(S.bgImg===id)S.bgImg='';save();drawSw();renderAll();return}
- const b=e.target.closest('button[data-b]');if(!b)return;S.bgImg=b.dataset.b;save();drawSw();renderAll();
-});
-$('#tx').addEventListener('change',async e=>{
- if(e.target.id!=='bgf')return;
- let last='';
- for(const f of e.target.files){const id='c:'+Date.now()+Math.random().toString(36).slice(2,6);await dbPut({id,name:f.name,blob:f});await addBg(id,f.name,f,true);last=id}
- if(last){S.bgImg=last;save()}drawSw();renderAll();
-});
+async function delBg(id){await dbDel(id);if(BG[id])URL.revokeObjectURL(BG[id].url);delete BG[id];if(S.bgImg===id)S.bgImg='';save();drawSw();renderAll()}
+for(const box of [$('#sw'),$('#tx'),$('#qsw')]){
+ box.addEventListener('click',e=>{
+  const d=e.target.closest('[data-del]');if(d){e.preventDefault();delBg(d.dataset.del);return}
+  const c=e.target.closest('button[data-c]');if(c){S.bg=c.dataset.c;S.bgImg='';drawSw();save();renderAll();return}
+  const b=e.target.closest('button[data-b]');if(b){S.bgImg=b.dataset.b;save();drawSw();renderAll()}
+ });
+ box.addEventListener('keydown',e=>{const d=e.target.closest('[data-del]');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();delBg(d.dataset.del)}});
+ box.addEventListener('input',e=>{if(e.target.classList.contains('cc')){S.bg=e.target.value;S.bgImg='';save();schedule()}});
+ box.addEventListener('change',async e=>{
+  if(e.target.classList.contains('cc')){drawSw();return}
+  if(!e.target.classList.contains('bgf'))return;
+  let last='';
+  for(const f of e.target.files){const id='c:'+Date.now()+Math.random().toString(36).slice(2,6);await dbPut({id,name:f.name,blob:f});await addBg(id,f.name,f,true);last=id}
+  if(last){S.bgImg=last;save()}drawSw();renderAll();
+ });
+}
 
 // ---------- metadata state ----------
 const items=[];let B=null,uid=0,imgNo=RI(1200,8800);
@@ -348,7 +717,7 @@ for(const r of document.querySelectorAll('input[name=bm]'))r.addEventListener('c
  const wait=Q.splice(0);for(const it of wait){it.st='';it.wait=''}
  for(const it of items){it.wait='';if(mode(it)==='cut'&&it.src&&!it.mask&&!it.busy)queue(it)}
  if(cloud()&&falKey())refreshBal();
- renderAll();stat();
+ syncKeyUi();renderAll();stat();
 });
 $('#regen').addEventListener('click',regenAll);
 const drop=$('#drop');
@@ -535,7 +904,7 @@ async function falRun(it,model,run,extra,main){
  let j=null;try{j=await r.json()}catch(e){}
  if(!r.ok){
   const d=j&&(typeof j.detail==='string'?j.detail:Array.isArray(j.detail)?j.detail.map(v=>v&&v.msg).filter(Boolean).join('; '):j.error&&j.error.message)||'';
-  if(r.status===401){unbilled();throw falErr('Ключ fal.ai недійсний. Перевірте його в блоці «Акаунт fal.ai».',true)}
+  if(r.status===401){unbilled();throw falErr('Ключ fal.ai недійсний. Перевірте його на вкладці «Акаунт».',true)}
   if(r.status===402||(r.status===403&&/balance|credit|locked|spend|billing|payment/i.test(d))){unbilled();throw falErr('Баланс fal.ai вичерпано або досягнуто ліміту витрат. Поповніть баланс на fal.ai і натисніть «Вирізати фон».',true)}
   if(r.status===403){unbilled();throw falErr('Ключ не має доступу до моделі '+model+'. Перевірте дозволи ключа й список дозволених моделей.',!!main)}
   if(r.status===413)throw falErr('Фото завелике для fal.ai.');
@@ -583,29 +952,46 @@ function estLine(name,n,p,fallback){
   :p?{t:`${name}: ${n} фото, ціна ${money(p.unit_price,p.currency)} за одиницю «${p.unit}»`}
   :{t:`${name}: ${n} фото, ціну не вдалося отримати`};
 }
+// header button: balance, or «Додати ключ» when there is no key
+function hbal(t,s){const h=$('#hbal');h.querySelector('span').textContent=t;h.dataset.s=s||'';h.querySelector('use').setAttribute('href',s==='add'?'#i-key':'#i-acc');h.setAttribute('aria-label',s==='add'?'Додати ключ fal.ai':'Акаунт fal.ai, баланс: '+t)}
+let estSeq=0;
+async function renderEst(){
+ const seq=++estSeq,el=$('#est');
+ if(!falKey()){el.hidden=true;return}
+ el.hidden=false;
+ const n=use.n||0,b=use.b||0;
+ if(!$('#estb').textContent){$('#estb').textContent=`Birefnet: ${n} фото`;$('#estr').textContent=`Bria: ${b} фото`}
+ const [pb,pr]=await Promise.all([loadPrice(FAL_MODEL),loadPrice(BRIA_MODEL)]); // read-only price lookup, not billed
+ if(seq!==estSeq||!falKey())return;
+ const x=estLine('Birefnet',use.n||0,pb),y=estLine('Bria',use.b||0,pr,BRIA_PRICE);
+ $('#estb').textContent=x.t;$('#estr').textContent=y.t;
+ const tt=$('#estt');tt.hidden=!(x.v!=null&&y.v!=null&&x.cur===y.cur);if(!tt.hidden)tt.textContent='Разом ≈ '+money(x.v+y.v,x.cur);
+}
 let balSeq=0;
 async function refreshBal(){
  const seq=++balSeq,bv=$('#balv'),bx=$('#balx');
- if(!falKey()){bv.textContent='Баланс: —';bx.textContent='';bx.classList.remove('err');return}
- bv.textContent='Баланс: оновлюю…';$('#balr').disabled=true;
+ if(!falKey()){bv.textContent='—';bx.textContent='';bx.classList.remove('err');hbal('Додати ключ','add');renderEst();return}
+ bv.textContent='оновлюю…';$('#balr').disabled=true;if($('#hbal').dataset.s==='add')hbal('…');
  let why='';
  try{
   const r=await falGet('/account/billing?expand=credits');
-  if(r.ok){const j=await r.json(),c=j&&j.credits;if(c&&typeof c.current_balance==='number'){if(seq!==balSeq)return;bv.textContent='Баланс: '+money(c.current_balance,c.currency);bx.textContent='';bx.classList.remove('err');$('#balr').disabled=false;if(c.current_balance<=0)falStatus('Баланс fal.ai порожній. Поповніть його, щоб вирізати фон у хмарі.',true);return}why='fal.ai не повернув суму балансу'}
+  if(r.ok){const j=await r.json(),c=j&&j.credits;if(c&&typeof c.current_balance==='number'){if(seq!==balSeq)return;const m=money(c.current_balance,c.currency);bv.textContent=m;hbal(m,c.current_balance<=0?'low':'');bx.textContent='';bx.classList.remove('err');$('#balr').disabled=false;if(c.current_balance<=0)falStatus('Баланс fal.ai порожній. Поповніть його, щоб вирізати фон у хмарі.',true);renderEst();return}why='fal.ai не повернув суму балансу'}
   else why=r.status===401?'ключ недійсний':r.status===403?'ключ не має дозволу на перегляд балансу':'fal.ai відповів '+r.status;
  }catch(e){why='браузер заблокував запит або немає зв’язку'}
- const [pb,pr]=await Promise.all([loadPrice(FAL_MODEL),loadPrice(BRIA_MODEL)]);
  if(seq!==balSeq)return;
  $('#balr').disabled=false;
- bv.textContent='Баланс: недоступний';
- const a=estLine('Birefnet',use.n||0,pb),b=estLine('Bria',use.b||0,pr,BRIA_PRICE);
- const tot=a.v!=null&&b.v!=null&&a.cur===b.cur?`; разом ≈ ${money(a.v+b.v,a.cur)}`:'';
+ bv.textContent='недоступний';hbal('Баланс —');
  bx.classList.remove('err');
- bx.innerHTML=`Причина: ${esc(why)}. Витрати з цим ключем у цьому браузері, за оцінкою: ${esc(a.t)}; ${esc(b.t)}${esc(tot)}. Точний баланс: <a href="${FAL_BILLING_URL}" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/billing</a>.`;
+ bx.innerHTML=`Баланс недоступний: ${esc(why)}. Вирізанню це не заважає. Нижче — оцінка витрат, точний баланс — на <a href="${FAL_BILLING_URL}" target="_blank" rel="noopener noreferrer">fal.ai/dashboard/billing</a>.`;
+ renderEst();
 }
 function syncKeyUi(){
  const has=!!falKey();$('#faldel').disabled=!has;
  $('#falkey').placeholder=has?'Збережено. Новий ключ замінить старий':'Вставте ключ з fal.ai';
+ $('#keyh').textContent=has?'Ключ fal.ai':'Додати ключ fal.ai';
+ $('#falsave').textContent=has?'Замінити ключ':'Зберегти ключ';
+ $('#balbox').hidden=!has;
+ if(!has){hbal('Додати ключ','add');$('#est').hidden=true}
  if(!halt)falStatus(has?'Ключ збережено в цьому браузері.':'Ключа немає. Без нього фон у хмарі не вирізається.',!has&&cloud());
 }
 $('#falform').addEventListener('submit',e=>{
@@ -625,7 +1011,7 @@ $('#faldel').addEventListener('click',()=>{
 });
 $('#balr').addEventListener('click',refreshBal);
 $('#cutgo').addEventListener('click',()=>{halt=null;syncKeyUi();for(const it of items)if(it.src&&!it.mask&&!it.busy&&mode(it)==='cut')queue(it,true)});
-syncKeyUi();if(cloud()&&falKey())refreshBal();
+syncKeyUi();if(falKey())refreshBal(); // free balance lookup, so the header can show it in either mode
 function bbox(m){
  const s=Math.min(1,400/Math.max(m.width,m.height)),w=Math.max(1,Math.round(m.width*s)),h=Math.max(1,Math.round(m.height*s));
  const c=mkCanvas(w,h),x=c.getContext('2d',{willReadFrequently:true});x.drawImage(m,0,0,w,h);
@@ -700,37 +1086,52 @@ function exif(m,W,H){
 
 // ---------- cards ----------
 const outName=it=>S.ren?`IMG_${it.meta.no}.JPG`:it.name.replace(/\.[^.]+$/,'')+'.jpg';
+function closeMenus(except){for(const m of document.querySelectorAll('.menu:not([hidden])'))if(m!==except){m.hidden=true;const b=m.previousElementSibling;if(b)b.setAttribute('aria-expanded','false')}}
+document.addEventListener('click',e=>{if(!e.target.closest('.mw'))closeMenus()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;const m=document.querySelector('.menu:not([hidden])');if(m){const b=m.previousElementSibling;closeMenus();b&&b.focus()}});
 function mkCard(it){
  const d=document.createElement('article');d.className='it';d.id='i'+it.id;
  const n='c'+it.id;
- d.innerHTML=`<div class="ph"><span class="st"></span><span class="cu" hidden>Крупний план</span></div><div class="bd"><div class="nm"></div>
-  <div class="seg" role="radiogroup" aria-label="Фон цього фото"><label><input type="radio" name="${n}m" value="cut"><span>Вирізати</span></label><label><input type="radio" name="${n}m" value="keep"><span>Лишити як є</span></label></div>
+ d.innerHTML=`<div class="ph"><span class="chip st"></span><span class="chip cu" hidden>Крупний план</span></div><div class="bd">
+  <div class="nm"></div>
+  <div class="seg sm" role="radiogroup" aria-label="Фон цього фото"><label><input type="radio" name="${n}m" value="cut"><span>Вирізати</span></label><label><input type="radio" name="${n}m" value="keep"><span>Лишити як є</span></label></div>
   <div class="seg eg" role="radiogroup" aria-label="Чий результат вирізання" hidden></div>
-  <dl></dl>
-  <details class="br"><summary>Bria: вирізати з підказкою</summary><div>
-   <label class="f">Підказка для Bria<textarea rows="3" spellcheck="false"></textarea></label>
-   <div class="bria"><button type="button" data-a="bria">Вирізати через Bria</button><span>≈$0.018 за фото</span></div>
-  </div></details>
-  <div class="ac"><button class="s" data-a="save" disabled>Зберегти</button><button data-a="edit" disabled>Підправити</button><button data-a="retry" style="grid-column:1/-1" hidden>Повторити вирізання (платно)</button><button data-a="del" style="grid-column:1/-1">Прибрати з пачки</button></div></div>`;
+  <div class="nt" hidden><p></p><div><button type="button" class="ghost" data-a="retry" hidden>${icon('redo')}Повторити (платно)</button><a class="ghost" href="#account" data-a="key" hidden>${icon('key')}Відкрити «Акаунт»</a></div></div>
+  <div class="ac"><button class="btn" data-a="save" disabled>Зберегти</button><button class="ghost" data-a="edit" disabled>Підправити</button>
+   <div class="mw"><button type="button" class="ghost ib" data-a="more" aria-haspopup="true" aria-expanded="false" aria-controls="${n}menu" aria-label="Інші дії">${icon('more')}</button><div class="menu" id="${n}menu" hidden><button type="button" data-a="del">${icon('trash')}Прибрати з пачки</button></div></div></div>
+  <details class="md"><summary>${icon('chev')}Деталі</summary><div><dl></dl></div></details>
+  <details class="br"><summary>${icon('chev')}Bria: вирізати з підказкою</summary><div>
+   <label class="f">Підказка для Bria, англійською<textarea rows="3" spellcheck="false"></textarea></label>
+   <div class="bria"><button type="button" class="ghost" data-a="bria">${icon('cut')}<span>Вирізати через Bria</span></button><span>≈$0.018 за фото</span></div>
+   <p class="hint">Готові підказки — в <a href="#guide" data-g="3">інструкції</a>.</p>
+  </div></details></div>`;
  const ta=d.querySelector('textarea');ta.value=it.prompt;ta.addEventListener('input',()=>{it.prompt=ta.value});
- d.querySelector('.seg').addEventListener('change',e=>setMode(it,e.target.value));
+ d.querySelector('.sm').addEventListener('change',e=>setMode(it,e.target.value));
  d.querySelector('.eg').addEventListener('change',e=>{if(!it.res[e.target.value]||it.busy)return;setEng(it,e.target.value);render(it)}); // no new call: the saved result
  d.querySelector('[data-a=bria]').addEventListener('click',()=>runBria(it));
  d.querySelector('[data-a=retry]').addEventListener('click',()=>{halt=null;queue(it,true)});
  d.querySelector('[data-a=save]').addEventListener('click',()=>saveFile(outName(it),it.blob));
  d.querySelector('[data-a=edit]').addEventListener('click',()=>openEd(it));
+ const more=d.querySelector('[data-a=more]'),menu=d.querySelector('.menu');
+ more.addEventListener('click',()=>{const open=menu.hidden;closeMenus();menu.hidden=!open;more.setAttribute('aria-expanded',open);if(open)menu.querySelector('button').focus()});
  d.querySelector('[data-a=del]').addEventListener('click',()=>{const i=items.indexOf(it);if(i>=0)items.splice(i,1);if(it.url)URL.revokeObjectURL(it.url);d.remove();stat()});
  $('#grid').append(d);upd(it);
 }
 function upd(it){
  const d=$('#i'+it.id);if(!d)return;
- const st=d.querySelector('.st');st.textContent=it.st;st.className='st'+(it.st==='Готово'?' ok':it.err||it.st==='Фон не прибрано'||it.st==='Зупинено'?' err':'');
+ const st=d.querySelector('.st');st.textContent=it.st;st.className='chip st'+(it.st==='Готово'?' ok':it.err||it.st==='Фон не прибрано'||it.st==='Зупинено'?' err':'');
  d.querySelector('.ph').style.aspectRatio=S.ratio==='0'?'3/4':S.ratio.replace(':','/');
- if(it.url){let im=d.querySelector('img');if(!im){im=document.createElement('img');im.alt='';d.querySelector('.ph').prepend(im)}im.src=it.url}
+ if(it.url){let im=d.querySelector('img');if(!im){im=document.createElement('img');im.alt='';d.querySelector('.ph').prepend(im)}im.src=it.url;im.alt='Готове фото '+outName(it)}
  d.querySelector('.nm').textContent=outName(it);
  const m=it.meta,rows=S.mm==='gen'?[['Дата',exDate(m.ts).replace(/^(\d+):(\d+):(\d+)/,'$3.$2.$1')],['Пристрій',DEVICES[m.di][0]],['Місце',m.gps&&CITIES[m.city]&&CITIES[m.city].length>1?`${CITIES[m.city][0]}, ${m.gps[0].toFixed(4)}, ${m.gps[1].toFixed(4)}`:'без GPS'],['Розмір',it.blob?Math.round(it.blob.size/1024)+' КБ':'—']]:[['Метадані','стерто'],['Розмір',it.blob?Math.round(it.blob.size/1024)+' КБ':'—']];
- const why=it.cutErr||(it.wait&&!it.mask&&mode(it)==='cut'?(it.wait==='Зупинено'&&halt?halt:it.wait==='Потрібен ключ fal.ai'?'Збережіть ключ у блоці «Акаунт fal.ai».':''):'');
- d.querySelector('dl').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('')+(why?`<dt>${it.cutErr?'Помилка':'Увага'}</dt><dd>${esc(why.slice(0,200))}</dd>`:'')+(it.briaErr?`<dt>Bria</dt><dd>${esc(it.briaErr.slice(0,200))}</dd>`:'');
+ if(it.eng)rows.push(['Вирізав',ENG_NAME[it.eng]]);
+ d.querySelector('dl').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd>${esc(r[1])}</dd>`).join('');
+ // notice: cut error, waiting reason, Bria error
+ const needKey=it.wait==='Потрібен ключ fal.ai'&&!it.mask&&mode(it)==='cut';
+ const why=it.cutErr||(it.wait&&!it.mask&&mode(it)==='cut'?(it.wait==='Зупинено'&&halt?halt:needKey?'Потрібен ключ fal.ai. Збережіть його на вкладці «Акаунт».':''):'');
+ const msgs=[why&&(it.cutErr?'Помилка: ':'')+why.slice(0,200),it.briaErr&&'Bria: '+it.briaErr.slice(0,200)].filter(Boolean);
+ const nt=d.querySelector('.nt');nt.hidden=!msgs.length;nt.classList.toggle('warn',!it.cutErr&&!it.briaErr);nt.querySelector('p').textContent=msgs.join(' ');
+ d.querySelector('[data-a=key]').hidden=!(needKey||/ключ/i.test(it.briaErr||'')&&!falKey());
  d.querySelector('[data-a=save]').disabled=!it.blob;
  d.querySelector('[data-a=edit]').disabled=!it.src||it.busy;
  d.querySelector('[data-a=retry]').hidden=!(it.cutErr&&cloud()&&!it.busy&&!Q.includes(it));
@@ -738,7 +1139,7 @@ function upd(it){
  for(const r of d.querySelectorAll(`input[name=c${it.id}m]`))r.checked=r.value===md;
  d.querySelector('.cu').hidden=!it.closeup;
  const ks=Object.keys(it.res),eg=d.querySelector('.eg');
- eg.hidden=ks.length<2;eg.classList.toggle('e3',ks.length>2);
+ eg.hidden=ks.length<2;
  if(ks.length>=2){
   const sig=ks.join()+'|'+it.eng;
   if(eg.dataset.sig!==sig){eg.dataset.sig=sig;eg.innerHTML=ks.map(k=>`<label><input type="radio" name="c${it.id}e" value="${k}"${k===it.eng?' checked':''}><span>${ENG_NAME[k]}</span></label>`).join('')}
@@ -746,7 +1147,7 @@ function upd(it){
  for(const r of eg.querySelectorAll('input'))r.disabled=it.busy;
  d.querySelector('.br').hidden=!cloud();
  const bb=d.querySelector('[data-a=bria]');bb.disabled=!it.src||it.busy||Q.includes(it);
- bb.textContent=it.briaBusy?'Вирізаю через Bria…':'Вирізати через Bria';
+ bb.querySelector('span').textContent=it.briaBusy?'Вирізаю через Bria…':'Вирізати через Bria';
 }
 // «Вирізати» / «Лишити як є» on one card. Going back to «Вирізати» reuses the saved cutout;
 // only a photo that was never cut is queued (and the queue never re-sends a photo already sent).
@@ -759,7 +1160,7 @@ function setMode(it,v){
 }
 async function runBria(it){
  if(!it.src||it.busy||Q.includes(it))return;
- if(!falKey()){it.briaErr='Збережіть ключ у блоці «Акаунт fal.ai».';upd(it);return}
+ if(!falKey()){it.briaErr='Збережіть ключ на вкладці «Акаунт».';upd(it);return}
  halt=null;syncKeyUi();
  it.busy=true;it.briaBusy=true;it.briaErr=null;const prev=it.st;it.st='Вирізаю через Bria…';upd(it);stat();
  try{
@@ -775,7 +1176,8 @@ async function runBria(it){
 }
 function stat(){
  const n=items.length,ok=items.filter(i=>i.st==='Готово').length,w=items.filter(i=>i.busy||Q.includes(i)).length;
- $('#stat').textContent=n?`Готово ${ok} з ${n}`:'Фото ще немає';
+ $('#count').textContent=n?`Готово ${ok} з ${n}`:'';
+ $('#bar').hidden=!n;drop.classList.toggle('small',!!n);
  $('#zip').disabled=!items.some(i=>i.blob);$('#clear').disabled=!n;
  if(w&&(cloud()||SESS.isnet))prog(`Обробляю: лишилось ${w}`);else if(!w&&!edIt)prog(halt&&cloud()?'Хмарне вирізання зупинено. '+halt:'');
  const left=cloud()?items.filter(i=>i.src&&!i.mask&&!i.busy&&!Q.includes(i)&&mode(i)==='cut').length:0;
@@ -793,8 +1195,17 @@ $('#zip').addEventListener('click',async()=>{
  saveFile(`vinted-foto-${ymd(new Date())}.zip`,b);
 });
 
+// ---------- guide: copy prompts ----------
+document.querySelector('.guide').addEventListener('click',async e=>{
+ const b=e.target.closest('[data-copy]');if(!b)return;
+ const t=b.parentElement.querySelector('code').textContent,lbl=b.lastChild;
+ let ok=false;try{await navigator.clipboard.writeText(t);ok=true}catch(err){
+  const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.append(ta);ta.select();try{ok=document.execCommand('copy')}catch(e2){}ta.remove()}
+ lbl.textContent=ok?'Скопійовано':'Не вдалося скопіювати';setTimeout(()=>{lbl.textContent='Копіювати'},1600);
+});
+
 // ---------- mask editor ----------
-let edIt=null,tool='add',pts=[],low=null,mask=null,undo=[],busy=false;
+let edIt=null,tool='add',pts=[],low=null,mask=null,undo=[],busy=false,edBack=null;
 const ec=$('#ec'),ex=ec.getContext('2d'),emsg=t=>{$('#emsg').textContent=t};
 function edDraw(){
  if(!edIt)return;const s=edIt.src;
@@ -810,14 +1221,15 @@ function pushUndo(){undo.push({mask:cloneMask(mask),pts:pts.slice(),low});if(und
 function setTool(t){tool=t;for(const b of document.querySelectorAll('#ed .tools button'))b.setAttribute('aria-pressed',b.dataset.t===t);
  $('#ehint').textContent=t==='add'?'Натисніть на річ: виділиться тільки вона. Можна клікнути кілька частин речі.':t==='sub'?'Натисніть на зайве (вішак, раму, фон), щоб прибрати його з виділення.':t==='erase'?'Проведіть пензлем по зайвому, щоб стерти.':'Проведіть пензлем там, де річ стерлась, щоб повернути.'}
 function openEd(it){
- if(!it.src)return;edIt=it;pts=[];low=null;undo=[];
+ if(!it.src)return;edIt=it;pts=[];low=null;undo=[];edBack=document.activeElement;
  mask=it.mask?cloneMask(it.mask):(()=>{const c=mkCanvas(it.src.width,it.src.height),x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);return c})();
  const k=Math.min(1,1400/Math.max(it.src.width,it.src.height));ec.width=Math.round(it.src.width*k);ec.height=Math.round(it.src.height*k);
  $('#ed').classList.add('on');document.body.style.overflow='hidden';setTool('add');edDraw();emsg('');
+ document.querySelector('#ed .tools button').focus();
  // cloud mode: the click-selection model (~115 MB) loads only on the first click, not on open
  if(!it.emb&&!cloud()){emsg('Готую виділення кліком… перший раз до хвилини');samEmbed(it).then(()=>emsg('')).catch(e=>emsg('Виділення кліком недоступне: '+(e.message||e)))}
 }
-function closeEd(){$('#ed').classList.remove('on');document.body.style.overflow='';edIt=null;prog('')}
+function closeEd(){$('#ed').classList.remove('on');document.body.style.overflow='';edIt=null;prog('');if(edBack&&edBack.focus)edBack.focus();edBack=null}
 for(const b of document.querySelectorAll('#ed .tools button'))b.addEventListener('click',()=>setTool(b.dataset.t));
 $('#ecancel').addEventListener('click',closeEd);
 $('#eok').addEventListener('click',()=>{const it=edIt;it.mask=mask;if(it.res[it.eng])it.res[it.eng].mask=mask;it.edited=true;it.userMode='cut';closeEd();render(it)});
@@ -829,7 +1241,8 @@ $('#eauto').addEventListener('click',async()=>{
  if(!edIt.auto){busy=true;emsg('Вирізаю фон…');try{edIt.auto=await isnetMask(edIt.src)}catch(e){emsg('Помилка: '+(e.message||e));busy=false;return}busy=false;emsg('')}
  mask=cloneMask(edIt.auto);pts=[];low=null;edDraw();
 });
-document.addEventListener('keydown',e=>{if(!edIt)return;if(e.key==='Escape')closeEd();if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('#eundo').click()}});
+document.addEventListener('keydown',e=>{if(!edIt)return;if(e.key==='Escape')closeEd();if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$('#eundo').click()}
+ if(e.key==='Tab'){const f=[...document.querySelectorAll('#ed button,#ed input')].filter(x=>!x.disabled&&x.offsetParent);const a=f[0],z=f[f.length-1];if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus()}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus()}}});
 const toImg=e=>{const r=ec.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*edIt.src.width,y:(e.clientY-r.top)/r.height*edIt.src.height}};
 let drawing=false,lastP=null;
 function brush(p){
@@ -852,6 +1265,7 @@ ec.addEventListener('pointerdown',async e=>{
 });
 ec.addEventListener('pointermove',e=>{if(drawing)brush(toImg(e))});
 ['pointerup','pointercancel'].forEach(t=>ec.addEventListener(t,()=>{drawing=false;lastP=null}));
+route();stat();
 }
 </script>
 </body>
